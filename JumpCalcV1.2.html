@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>JumpCalc — MTB Dirt Jump Calculator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #0c0c0f;
+    --panel: #141417;
+    --panel2: #101013;
+    --line: #25252b;
+    --line2: #2e2e36;
+    --text: #e6e6ea;
+    --muted: #8a8a96;
+    --accent: #7d6a5a;
+    --good: #4e9f6a;
+    --bad: #b85757;
+    --warn: #b18a45;
+  }
+  html, body { min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+    background: #0c0c0f;
+    color: var(--text);
+    padding: 10px;
+    font-size: 14px;
+    line-height: 1.35;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  .top {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 10px; padding: 4px 2px 14px;
+    border-bottom: 1px solid #1c1c22;
+    margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 6px;
+    background: #1b1b20;
+    border: 1px solid #30303a;
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 13px; letter-spacing: -0.4px;
+    color: #c9c9d4;
+  }
+  .brand h1 {
+    font-size: 1rem; font-weight: 800; letter-spacing: -0.1px;
+    color: #f0f0f4;
+    line-height: 1.05;
+  }
+  .brand .sub { font-size: 0.66rem; color: var(--muted); margin-top: 2px; }
+  .version {
+    font-size: 0.64rem;
+    color: #7f7f8c;
+    font-family: Consolas, monospace;
+    background: #131317;
+    border: 1px solid #25252d;
+    border-radius: 5px;
+    padding: 3px 7px;
+    white-space: nowrap;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .card h2 {
+    font-size: 0.64rem; color: #a39d96;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.1px;
+    font-weight: 700;
+  }
+
+  .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
+  .presets button {
+    padding: 8px 4px; font-size: 0.68rem; font-weight: 600;
+    background: #17171b; border: 1px solid #292931; border-radius: 6px;
+    color: #9f9fae; cursor: pointer; touch-action: manipulation;
+  }
+  .presets button.active {
+    border-color: #6b5c50;
+    color: #e4ddd5;
+    background: #1d1b1a;
+  }
+
+  .fields-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  @media (min-width: 560px) { .fields-grid { grid-template-columns: 1fr 1fr; } }
+
+  .field {
+    background: var(--panel2);
+    border: 1px solid #1d1d23;
+    border-radius: 8px;
+    padding: 8px 9px;
+  }
+  .field-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4px; gap: 6px;
+  }
+  .field label { font-size: 0.7rem; font-weight: 600; color: #c7c7d2; }
+  .help-btn {
+    background: #17171b; border: 1px solid #2b2b34; border-radius: 4px;
+    color: #858595; font-size: 0.6rem; padding: 1px 5px; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .help-box {
+    display: none; margin-top: 5px; padding: 5px 7px;
+    background: #0c0c10; border-left: 2px solid #5a5148;
+    border-radius: 4px;
+    font-size: 0.64rem; color: #9f9daa; line-height: 1.4;
+  }
+  .help-box.open { display: block; }
+
+  .input-row { display: flex; align-items: center; gap: 5px; }
+  .input-row input {
+    flex: 1; min-width: 0; padding: 7px 4px; font-size: 0.9rem; font-weight: 700;
+    background: #09090c; border: 1px solid #27272f; border-radius: 6px;
+    color: #f0f0f4; outline: none; text-align: center;
+  }
+  .input-row input:focus { border-color: #5d5148; }
+  .step-btn {
+    width: 30px; height: 30px; font-size: 1rem; font-weight: 700;
+    background: #17171b; border: 1px solid #2b2b34; border-radius: 6px;
+    color: #c0c0cc; cursor: pointer; touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+  }
+  .step-btn:active { transform: scale(0.95); }
+
+  .actions { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 8px; }
+  @media (min-width: 560px) { .actions { grid-template-columns: 1fr 1fr; } }
+  .btn-auto {
+    width: 100%; padding: 9px 8px; font-size: 0.72rem; font-weight: 700;
+    background: #16161a; border: 1px solid #2c2c35; border-radius: 7px;
+    color: #c8c8d6; cursor: pointer; touch-action: manipulation;
+    line-height: 1.25;
+  }
+  .btn-auto:active { transform: scale(0.98); }
+
+  canvas {
+    width: 100%; height: 230px; display: block; border-radius: 8px;
+    background: #08080b; border: 1px solid #23232a;
+    touch-action: pan-y;
+    -webkit-user-select: none; user-select: none;
+  }
+  @media (min-width: 700px) { canvas { height: 320px; } }
+
+  .tools {
+    display: flex; gap: 5px; margin-top: 8px;
+    align-items: center; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .tools button {
+    background: #16161a; border: 1px solid #2c2c35; border-radius: 6px;
+    color: #bcbccc; font-weight: 700; font-size: 0.7rem;
+    padding: 5px 8px; cursor: pointer; touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+  }
+  .tools button:active { transform: scale(0.96); }
+  .zoom-level {
+    font-size: 0.68rem; color: var(--muted); font-family: Consolas, monospace;
+    min-width: 42px; text-align: center;
+  }
+  .edit-toggle { border-color: #4d4138 !important; color: #d4c8bb !important; }
+  .edit-toggle.on {
+    background: #211d19; border-color: #6b5c50 !important; color: #f0e8df !important;
+  }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; font-size: 0.62rem; color: var(--muted); }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+
+  .verdict {
+    margin-top: 9px; padding: 9px 11px; border-radius: 8px;
+    font-size: 0.8rem; font-weight: 700; line-height: 1.4;
+  }
+  .verdict.good { background: rgba(78,159,106,0.08); border: 1px solid rgba(78,159,106,0.45); color: #b9dfc7; }
+  .verdict.bad  { background: rgba(184,87,87,0.08); border: 1px solid rgba(184,87,87,0.5); color: #e4b6b6; }
+  .verdict.warn { background: rgba(177,138,69,0.08); border: 1px solid rgba(177,138,69,0.45); color: #e0cba4; }
+  .verdict.info { background: rgba(130,130,150,0.07); border: 1px solid #34343e; color: #c2c2d2; }
+
+  .main-flight { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }
+  .flight-card {
+    background: var(--panel2); border: 1px solid #1d1d23; border-radius: 8px;
+    padding: 8px 9px;
+  }
+  .flight-card .name { font-size: 0.62rem; color: var(--muted); margin-bottom: 3px; }
+  .flight-card .val { font-size: 0.98rem; font-weight: 800; color: #f0f0f4; font-family: Consolas, monospace; }
+  .flight-card .unit { font-size: 0.65rem; color: var(--muted); font-weight: 500; }
+
+  .section-title {
+    margin-top: 10px; margin-bottom: 4px;
+    font-size: 0.62rem; color: #77777f;
+    text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700;
+  }
+  .info-list { background: var(--panel2); border: 1px solid #1d1d23; border-radius: 8px; padding: 2px 10px; }
+  .info-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #17171d; }
+  .info-row:last-child { border-bottom: none; }
+  .info-row .name { font-size: 0.74rem; color: #9999a8; }
+  .info-row .val { font-size: 0.78rem; font-weight: 700; color: #dadadf; font-family: Consolas, monospace; }
+
+  .tool-tabs { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 9px; }
+  .tool-tabs button {
+    padding: 6px 9px; font-size: 0.68rem; font-weight: 700;
+    background: #16161a; border: 1px solid #292933; border-radius: 6px;
+    color: #9a9aae; cursor: pointer; touch-action: manipulation;
+  }
+  .tool-tabs button.active {
+    border-color: #5d5148; color: #e4dbd2; background: #1c1a18;
+  }
+  .tool-panel { display: none; }
+  .tool-panel.open { display: block; }
+
+  .tool-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .tool-field {
+    background: var(--panel2); border: 1px solid #1d1d23; border-radius: 8px;
+    padding: 7px 8px;
+  }
+  .tool-field label { font-size: 0.64rem; color: #8d8d9c; display: block; margin-bottom: 3px; }
+  .tool-field input {
+    width: 100%; padding: 7px 4px; font-size: 0.88rem; font-weight: 700;
+    background: #09090c; border: 1px solid #27272f; border-radius: 6px;
+    color: #f0f0f4; outline: none; text-align: center;
+  }
+  .tool-result {
+    font-size: 0.92rem; font-weight: 800; color: #d1c4b6;
+    font-family: Consolas, monospace; margin: 3px 0 7px;
+  }
+  .tool-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .tool-buttons button {
+    padding: 8px 7px; font-size: 0.7rem; font-weight: 700;
+    background: #16161a; border: 1px solid #2c2c35; border-radius: 7px;
+    color: #c4c4d2; cursor: pointer; touch-action: manipulation;
+  }
+  .tool-buttons button:active { transform: scale(0.98); }
+  .tool-note { font-size: 0.64rem; color: var(--muted); line-height: 1.4; margin-top: 5px; }
+
+  .photo-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .photo-controls button, .photo-controls label {
+    display: block; padding: 8px 7px; font-size: 0.7rem; font-weight: 700;
+    background: #16161a; border: 1px solid #2c2c35; border-radius: 7px;
+    color: #c4c4d2; cursor: pointer; touch-action: manipulation; text-align: center;
+  }
+  #photoInput { display: none; }
+  .photo-preview-wrap {
+    margin: 7px 0; border-radius: 7px; overflow: hidden;
+    border: 1px solid #23232a; background: #08080b;
+  }
+  #photoPreview { width: 100%; max-height: 210px; object-fit: cover; display: none; }
+  .photo-advice { margin-top: 7px; font-size: 0.72rem; line-height: 1.45; color: #bdbdcf; }
+  .photo-advice ul { padding-left: 16px; }
+  .photo-advice li { margin-bottom: 4px; }
+  .photo-instructions {
+    background: #0d0d11; border: 1px solid #1d1d25; border-radius: 7px;
+    padding: 8px 10px; margin-bottom: 7px;
+    font-size: 0.66rem; color: #9898a8; line-height: 1.45;
+  }
+  .photo-instructions b { color: #dcdce4; }
+  .photo-warning {
+    margin-top: 6px;
+    font-size: 0.64rem;
+    color: #a38f68;
+    line-height: 1.4;
+  }
+
+  .guide-toggle {
+    width: 100%; padding: 9px 11px; font-size: 0.76rem; font-weight: 800;
+    background: #16161a; border: 1px solid #2a2a33; border-radius: 8px;
+    color: #cfcfdc; cursor: pointer; touch-action: manipulation;
+    text-align: left; display: flex; align-items: center; justify-content: space-between;
+  }
+  .guide-toggle:active { transform: scale(0.99); }
+  .guide-body { display: none; margin-top: 9px; font-size: 0.72rem; line-height: 1.5; color: #b6b6c6; }
+  .guide-body.open { display: block; }
+  .guide-body h3 {
+    font-size: 0.66rem; color: #b0a79c; margin: 9px 0 4px;
+    text-transform: uppercase; letter-spacing: 0.9px;
+  }
+  .guide-body ol, .guide-body ul { padding-left: 16px; }
+  .guide-body li { margin-bottom: 4px; }
+  .guide-body b { color: #e8e8ee; }
+
+  .contact-card {
+    padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+    font-size: 0.72rem; color: #8f8f9d;
+  }
+  .contact-links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .contact-link {
+    font-size: 0.72rem; font-weight: 600; text-decoration: none;
+    color: #a9a2b8;
+    border-bottom: 1px dashed #3d3d48;
+    padding-bottom: 1px;
+  }
+  .contact-link:hover { color: #dcd8ff; border-color: #6b5c50; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">JC</div>
+      <div>
+        <h1>JumpCalc</h1>
+        <div class="sub">MTB Dirt Jump Calculator</div>
+      </div>
+    </div>
+    <div class="version">v1.2</div>
+  </header>
+
+  <!-- ИТОГ СРАЗУ СВЕРХУ -->
+  <div class="card">
+    <h2>Результат</h2>
+    <div id="verdict"></div>
+    <div class="main-flight" id="main-flight"></div>
+  </div>
+
+  <!-- РАЗМЕРЫ -->
+  <div class="card">
+    <h2>Размеры фигуры</h2>
+    <div class="presets">
+      <button id="preset-small" onclick="preset('small')">Малый</button>
+      <button id="preset-medium" onclick="preset('medium')">Средний</button>
+      <button id="preset-big" onclick="preset('big')">Большой</button>
+      <button id="preset-pro" onclick="preset('pro')">Pro</button>
+    </div>
+
+    <div class="fields-grid">
+      <div class="field">
+        <div class="field-head"><label>Высота вылета H1 (м)</label><button class="help-btn" onclick="toggleHelp('h-height')">?</button></div>
+        <div class="input-row">
+          <button class="step-btn" onclick="step('height',-0.1)">−</button>
+          <input type="number" id="height" value="1.5" step="0.1" inputmode="decimal" oninput="onManual('height')">
+          <button class="step-btn" onclick="step('height',0.1)">+</button>
+        </div>
+        <div class="help-box" id="h-height">От земли до верхнего края вылета. Пояс ~1 м, грудь ~1.5 м.</div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label>Высота приземления H2 (м)</label><button class="help-btn" onclick="toggleHelp('h-land2')">?</button></div>
+        <div class="input-row">
+          <button class="step-btn" onclick="step('landHeight',-0.1)">−</button>
+          <input type="number" id="landHeight" value="1.5" step="0.1" inputmode="decimal" oninput="onManual('landHeight')">
+          <button class="step-btn" onclick="step('landHeight',0.1)">+</button>
+        </div>
+        <div class="help-box" id="h-land2">Высота начала приземления от земли. Равна H1 — плоская фигура. Больше — приземление выше вылета, меньше — ниже.</div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label>Угол вылета (°)</label><button class="help-btn" onclick="toggleHelp('h-angle')">?</button></div>
+        <div class="input-row">
+          <button class="step-btn" onclick="step('angle',-1)">−</button>
+          <input type="number" id="angle" value="25" step="1" min="5" max="75" inputmode="decimal" oninput="onManual('angle')">
+          <button class="step-btn" onclick="step('angle',1)">+</button>
+        </div>
+        <div class="help-box" id="h-angle">Приложи телефон вдоль склона вылета и открой «Уровень». Допустимо 5–75°.</div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label>Длина разрыва (м)</label><button class="help-btn" onclick="toggleHelp('h-gap')">?</button></div>
+        <div class="input-row">
+          <button class="step-btn" onclick="step('gap',-0.5)">−</button>
+          <input type="number" id="gap" value="5.5" step="0.5" inputmode="decimal" oninput="onManual('gap')">
+          <button class="step-btn" onclick="step('gap',0.5)">+</button>
+        </div>
+        <div class="help-box" id="h-gap">Расстояние по верху от края вылета до начала приземления.</div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label>Длина приземления (м)</label><button class="help-btn" onclick="toggleHelp('h-land')">?</button></div>
+        <div class="input-row">
+          <button class="step-btn" onclick="step('land',-0.5)">−</button>
+          <input type="number" id="land" value="4.0" step="0.5" inputmode="decimal" oninput="onManual('land')">
+          <button class="step-btn" onclick="step('land',0.5)">+</button>
+        </div>
+        <div class="help-box" id="h-land">Горизонтальная длина горки приземления. Чем длиннее — тем мягче.</div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label>Ширина фигуры (м)</label><button class="help-btn" onclick="toggleHelp('h-width')">?</button></div>
+        <div class="input-row">
+          <button class="step-btn" onclick="step('width',-0.1)">−</button>
+          <input type="number" id="width" value="1.5" step="0.1" inputmode="decimal" oninput="onManual('width')">
+          <button class="step-btn" onclick="step('width',0.1)">+</button>
+        </div>
+        <div class="help-box" id="h-width">Ширина по верху. Обычно 1.2–2 м.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПОЛЁТ -->
+  <div class="card">
+    <h2>Полёт</h2>
+    <div class="field">
+      <div class="field-head"><label>Скорость (км/ч)</label><button class="help-btn" onclick="toggleHelp('h-speed')">?</button></div>
+      <div class="input-row">
+        <button class="step-btn" onclick="step('speed',-1)">−</button>
+        <input type="number" id="speed" value="33" step="1" inputmode="decimal" oninput="onManual('speed')">
+        <button class="step-btn" onclick="step('speed',1)">+</button>
+      </div>
+      <div class="help-box" id="h-speed">Спидометр на телефоне (GPS). 25–30 медленно, 35–40 средне, 45+ быстро.</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-auto" onclick="autoSpeed()">Подобрать скорость</button>
+      <button class="btn-auto" onclick="autoLandLen()">Подобрать длину приземления</button>
+    </div>
+  </div>
+
+  <!-- ГРАФИК -->
+  <div class="card">
+    <h2>Фигура</h2>
+    <canvas id="canvas"></canvas>
+
+    <div class="tools">
+      <button id="editToggle" class="edit-toggle" onclick="toggleEditMode()">Тянуть точки: ВЫКЛ</button>
+      <span class="zoom-level" id="zoom-level">100%</span>
+      <button onclick="zoomBy(0.8)" title="Отдалить">−</button>
+      <button onclick="zoomBy(1.25)" title="Приблизить">+</button>
+      <button onclick="resetView()" title="Сбросить">Сброс</button>
+    </div>
+
+    <div class="legend">
+      <span><span class="dot" style="background:#b85757"></span>1 — вылет</span>
+      <span><span class="dot" style="background:#e6e6ea"></span>Разрыв</span>
+      <span><span class="dot" style="background:#4e9f6a"></span>2 — приземление</span>
+      <span><span class="dot" style="background:#4d7fb3"></span>Полёт</span>
+      <span><span class="dot" style="background:#b18a45"></span>Падение</span>
+    </div>
+
+    <div class="section-title">Параметры фигуры</div>
+    <div class="info-list" id="params-list"></div>
+    <div class="section-title">Стройка и смета</div>
+    <div class="info-list" id="build-list"></div>
+  </div>
+
+  <!-- ИНСТРУМЕНТЫ -->
+  <div class="card">
+    <h2>Инструменты стройки</h2>
+    <div class="tool-tabs">
+      <button id="tab-level" class="active" onclick="showTool('level')">Угломер</button>
+      <button id="tab-steps" onclick="showTool('steps')">Шагомер</button>
+      <button id="tab-gps" onclick="showTool('gps')">GPS-скорость</button>
+      <button id="tab-photo" onclick="showTool('photo')">Проверка фото фигуры</button>
+    </div>
+
+    <div class="tool-panel open" id="panel-level">
+      <div class="level-readout" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+        <div class="level-angle" id="levelAngle" style="font-family:Consolas,monospace;font-size:1.3rem;font-weight:800;color:#d1c4b6;">—°</div>
+        <div class="level-status" id="levelStatus" style="font-size:0.64rem;color:#8a8a96;line-height:1.35;text-align:right;">
+          Нажми «Включить», положи телефон вдоль склона вылета и смотри угол.
+        </div>
+      </div>
+      <div class="tool-buttons">
+        <button id="levelToggle" onclick="toggleLevel()">Включить угломер</button>
+        <button onclick="applyLevelAngle()">Вставить угол в поле</button>
+      </div>
+      <div class="tool-note">Берёт текущий угол с датчика наклона телефона и подставляет в «Угол вылета».</div>
+    </div>
+
+    <div class="tool-panel" id="panel-steps">
+      <div class="tool-row">
+        <div class="tool-field">
+          <label>Шагов</label>
+          <input type="number" id="stepsCount" value="8" step="1" min="0" oninput="calcSteps()">
+        </div>
+        <div class="tool-field">
+          <label>Длина шага (м)</label>
+          <input type="number" id="stepLen" value="0.75" step="0.05" min="0.3" oninput="calcSteps()">
+        </div>
+      </div>
+      <div class="tool-result" id="stepsResult">6.0 м</div>
+      <div class="tool-buttons">
+        <button onclick="applyStepsTo('gap')">В разрыв</button>
+        <button onclick="applyStepsTo('land')">В приземление</button>
+      </div>
+      <div class="tool-note">Средний шаг взрослого 0.7–0.8 м.</div>
+    </div>
+
+    <div class="tool-panel" id="panel-gps">
+      <div class="level-readout" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+        <div class="level-angle" id="gpsSpeed" style="font-family:Consolas,monospace;font-size:1.3rem;font-weight:800;color:#d1c4b6;">— км/ч</div>
+        <div class="level-status" id="gpsStatus" style="font-size:0.64rem;color:#8a8a96;line-height:1.35;text-align:right;">
+          Нажми «Включить», чтобы ловить скорость по GPS.
+        </div>
+      </div>
+      <div class="tool-buttons">
+        <button id="gpsToggle" onclick="toggleGps()">Включить GPS</button>
+        <button onclick="applyGpsSpeed()">Вставить скорость</button>
+      </div>
+      <div class="tool-note">Работает, если браузер разрешит геолокацию.</div>
+    </div>
+
+    <div class="tool-panel" id="panel-photo">
+      <div class="photo-instructions">
+        <b>Как снимать фигуру:</b><br>
+        • <b>1–3 фото</b> сбоку, перпендикулярно плоскости фигуры.<br>
+        • В кадре — <b>вылет, разрыв и приземление</b>, плюс полоса земли снизу.<br>
+        • Телефон держи на уровне стола, без сильного наклона.<br>
+        • Избегай контрового света, тени от кустов и людей перед фигурой.
+      </div>
+      <div class="photo-controls">
+        <label for="photoInput">Выбрать / снять фото</label>
+        <button onclick="clearPhoto()">Очистить</button>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" onchange="handlePhoto(event)">
+      <div class="photo-preview-wrap">
+        <img id="photoPreview" alt="Фото фигуры">
+      </div>
+      <div class="photo-advice" id="photoAdvice">
+        <p style="color:#8a8a96;font-size:0.68rem;">
+          Загрузи фото фигуры сбоку — оценим примерный угол вылета, зелень, камни и дадим советы.
+        </p>
+      </div>
+      <div class="photo-warning">
+        Оценка по фото приблизительная и может ошибаться. Для точного угла используй угломер; лучше проверять на глаз и рулеткой.
+      </div>
+    </div>
+  </div>
+
+  <!-- ИНСТРУКЦИЯ -->
+  <div class="card">
+    <button class="guide-toggle" onclick="toggleGuide()">
+      <span>Инструкция и советы по стройке</span>
+      <span id="guideArrow">▾</span>
+    </button>
+    <div class="guide-body" id="guideBody">
+      <h3>Как пользоваться калькулятором</h3>
+      <ol>
+        <li>Выбери пресет или введи размеры фигуры: H1, H2, угол, разрыв, длину приземления и ширину.</li>
+        <li>Укажи скорость заезда. Если не знаешь — нажми «Подобрать скорость».</li>
+        <li>Нажми «Подобрать длину приземления» — длина подстроится под мягкий вход.</li>
+        <li>Смотри вердикт: попадание / недолёт / перелёт / жёстко.</li>
+        <li>Точки 1 и 2 тянутся только при режиме «Тянуть точки: ВКЛ».</li>
+        <li>«Сброс» возвращает эталон и масштаб.</li>
+      </ol>
+
+      <h3>Замеры на месте</h3>
+      <ul>
+        <li><b>Угол вылета</b> — угломером, потом «Вставить угол в поле».</li>
+        <li><b>Высота вылета</b> — рулетка от земли до края. Пояс ~1 м, грудь ~1.5 м.</li>
+        <li><b>Разрыв и приземление</b> — шагомером или рулеткой.</li>
+        <li><b>Скорость</b> — GPS-спидометр.</li>
+      </ul>
+
+      <h3>Как строить дёрт</h3>
+      <ul>
+        <li><b>Плавный вогнутый разгон</b>, а не прямой угол.</li>
+        <li><b>Стол и приземление</b> шире, чем кажется.</li>
+        <li><b>Длина приземления</b> важнее крутизны.</li>
+        <li><b>Грунт:</b> слоями по 15–20 см с трамбовкой.</li>
+        <li><b>Дренаж:</b> щебень/песок в основании.</li>
+        <li><b>Разгонка</b> длиннее, чем кажется.</li>
+        <li><b>Проверяй по чуть-чуть</b>, не начинай с большого.</li>
+        <li><b>Безопасность:</b> шлем, чистое приземление, проверка после дождя.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- КОНТАКТЫ (тихие) -->
+  <div class="card contact-card">
+    <span>JumpCalc v1.2 · связь</span>
+    <div class="contact-links">
+      <a class="contact-link" href="https://steamcommunity.com/profiles/76561198708300487/" target="_blank" rel="noopener">Steam-профиль</a>
+      <a class="contact-link" href="https://steamcommunity.com/groups/JumpCalc" target="_blank" rel="noopener">Группа</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const g = 9.81;
+const ANGLE_MIN = 5, ANGLE_MAX = 75;
+const IMPACT_LIMIT = 30;
+const WHEELBARROW_M3 = 0.08;
+
+const DEFAULTS = {
+  height: 1.5,
+  landHeight: 1.5,
+  angle: 25,
+  gap: 5.5,
+  land: 4.0,
+  speed: 33,
+  width: 1.5
+};
+
+let view = { zoom: 1, panX: 0, panY: 0 };
+let editMode = false;
+
+function toggleGuide() {
+  const body = document.getElementById('guideBody');
+  const arrow = document.getElementById('guideArrow');
+  const open = body.classList.toggle('open');
+  arrow.textContent = open ? '▴' : '▾';
+}
+
+function toggleHelp(id) { document.getElementById(id).classList.toggle('open'); }
+
+function toggleEditMode() {
+  editMode = !editMode;
+  const btn = document.getElementById('editToggle');
+  btn.textContent = editMode ? 'Тянуть точки: ВКЛ' : 'Тянуть точки: ВЫКЛ';
+  btn.classList.toggle('on', editMode);
+}
+
+function clearActivePresets() {
+  ['small','medium','big','pro'].forEach(k => {
+    const b = document.getElementById('preset-' + k);
+    if (b) b.classList.remove('active');
+  });
+}
+
+function onManual(id) {
+  clearActivePresets();
+  if (id === 'angle') {
+    const el = document.getElementById('angle');
+    const v = parseFloat(el.value);
+    if (!isNaN(v)) {
+      if (v < ANGLE_MIN) el.value = ANGLE_MIN;
+      if (v > ANGLE_MAX) el.value = ANGLE_MAX;
+    }
+  }
+  calc();
+}
+
+function step(id, delta) {
+  clearActivePresets();
+  const el = document.getElementById(id);
+  let v = parseFloat(el.value);
+  if (isNaN(v)) v = 0;
+  v = Math.round((v + delta) * 100) / 100;
+  if (id === 'angle') v = Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, v));
+  el.value = v;
+  calc();
+}
+
+function preset(type) {
+  clearActivePresets();
+  const b = document.getElementById('preset-' + type);
+  if (b) b.classList.add('active');
+  const p = {
+    small:  { speed: 23, angle: 20, height: 1.0, landHeight: 1.0, gap: 3.5, land: 3.0, width: 1.2 },
+    medium: { speed: 33, angle: 25, height: 1.5, landHeight: 1.5, gap: 5.5, land: 4.0, width: 1.5 },
+    big:    { speed: 41, angle: 28, height: 2.0, landHeight: 2.0, gap: 8.0, land: 5.0, width: 1.8 },
+    pro:    { speed: 50, angle: 32, height: 2.5, landHeight: 2.5, gap: 11.0, land: 6.0, width: 2.0 }
+  }[type];
+  for (const k in p) document.getElementById(k).value = p[k];
+  calc();
+}
+
+function getGeom(h1, h2, angleDeg, gap, landLen) {
+  const angle = angleDeg * Math.PI / 180;
+  const leftSlope = h1 / Math.tan(angle);
+  const dH = h2 - h1;
+  return { leftSlope, dH, p1x: leftSlope, p2x: leftSlope + gap, p2y: dH };
+}
+
+function landingRelY(u, dH, h1) {
+  const low = -h1;
+  const s = 3 * u * u - 2 * u * u * u;
+  return dH + (low - dH) * s;
+}
+
+function simulate(v0, angleDeg, h1, h2, gap, landLen) {
+  const dH = h2 - h1;
+  const angle = angleDeg * Math.PI / 180;
+  const vx0 = v0 * Math.cos(angle);
+  const vy0 = v0 * Math.sin(angle);
+
+  const dt = 0.005;
+  const T_MAX = 10;
+  let x = 0, y = 0, vx = vx0, vy = vy0, t = 0;
+  let maxY = 0, maxX = 0;
+  const points = [{x, y}];
+
+  let landed = false;
+  let xLand = 0, yLand = 0, hitType = 'ground';
+  let landU = 0;
+  let vxAtLand = vx, vyAtLand = vy;
+
+  while (!landed && t < T_MAX) {
+    const prevX = x, prevY = y;
+    vy -= g * dt;
+    x += vx * dt;
+    y += vy * dt;
+    t += dt;
+    if (y > maxY) { maxY = y; maxX = x; }
+    points.push({x, y});
+
+    if (x >= 0 && x <= gap) {
+      const lineY = dH * (x / gap);
+      if (y <= lineY) {
+        landed = true;
+        const prevLineY = dH * (prevX / gap);
+        const d1 = prevY - prevLineY;
+        const d2 = y - lineY;
+        const k = Math.abs(d1 - d2) > 1e-9 ? d1 / (d1 - d2) : 0;
+        const kk = Math.max(0, Math.min(1, k));
+        xLand = prevX + (x - prevX) * kk;
+        yLand = dH * (xLand / gap);
+        hitType = 'gap';
+        vxAtLand = vx; vyAtLand = vy;
+        break;
+      }
+    }
+
+    if (x >= gap && x <= gap + landLen) {
+      const u = (x - gap) / landLen;
+      const landYc = landingRelY(u, dH, h1);
+      if (y <= landYc) {
+        landed = true;
+        const prevU = (prevX - gap) / landLen;
+        const prevLand = landingRelY(Math.max(0, prevU), dH, h1);
+        const d1 = prevY - prevLand;
+        const d2 = y - landYc;
+        const k = Math.abs(d1 - d2) > 1e-9 ? d1 / (d1 - d2) : 0;
+        const kk = Math.max(0, Math.min(1, k));
+        xLand = prevX + (x - prevX) * kk;
+        landU = Math.max(0, Math.min(1, (xLand - gap) / landLen));
+        yLand = landingRelY(landU, dH, h1);
+        hitType = 'landing';
+        vxAtLand = vx; vyAtLand = vy;
+        break;
+      }
+    }
+
+    if (y <= -h1) {
+      landed = true;
+      const k = prevY !== y ? (prevY + h1) / (prevY - y) : 0;
+      xLand = prevX + (x - prevX) * k;
+      yLand = -h1;
+      hitType = 'ground';
+      vxAtLand = vx; vyAtLand = vy;
+      break;
+    }
+  }
+
+  let slopeAngleDeg = 0;
+  if (hitType === 'landing') {
+    const dydx = (dH + h1) / landLen * 6 * landU * (1 - landU);
+    slopeAngleDeg = Math.atan(dydx) * 180 / Math.PI;
+  }
+
+  const vLand = Math.hypot(vxAtLand, vyAtLand);
+  const landAngleDeg = Math.atan2(-vyAtLand, vxAtLand) * 180 / Math.PI;
+  const impactAngle = Math.abs(Math.abs(landAngleDeg) - slopeAngleDeg);
+  const flightTime = t;
+
+  return { points, maxY, maxX, xLand, yLand, landU, hitType, vLand, landAngleDeg, slopeAngleDeg, impactAngle, flightTime, vxAtLand, vyAtLand };
+}
+
+function profileArea(pts) {
+  let area = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i].x - pts[i-1].x;
+    const yAvg = (pts[i].y + pts[i-1].y) / 2;
+    area += dx * yAvg;
+  }
+  return Math.abs(area);
+}
+
+function calc() {
+  const v0kmh = parseFloat(document.getElementById('speed').value);
+  const angleDegRaw = parseFloat(document.getElementById('angle').value);
+  const h1 = parseFloat(document.getElementById('height').value);
+  const h2 = parseFloat(document.getElementById('landHeight').value);
+  const gap = parseFloat(document.getElementById('gap').value);
+  const landLen = parseFloat(document.getElementById('land').value);
+  const width = parseFloat(document.getElementById('width').value);
+
+  const verdictEl = document.getElementById('verdict');
+  const mainFlight = document.getElementById('main-flight');
+  const paramsList = document.getElementById('params-list');
+  const buildList = document.getElementById('build-list');
+
+  if ([v0kmh, angleDegRaw, h1, h2, gap, landLen, width].some(v => isNaN(v))) {
+    verdictEl.innerHTML = `<div class="verdict info">Введи число во все поля, чтобы посчитать.</div>`;
+    mainFlight.innerHTML = '';
+    paramsList.innerHTML = '';
+    buildList.innerHTML = '';
+    return;
+  }
+
+  const angleDeg = Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, angleDegRaw));
+  if (angleDeg !== angleDegRaw) document.getElementById('angle').value = angleDeg;
+
+  const v0 = v0kmh / 3.6;
+  if (v0 <= 0 || h1 <= 0 || h2 <= 0 || gap <= 0 || landLen <= 0 || width <= 0) {
+    verdictEl.innerHTML = `<div class="verdict info">Все значения должны быть больше нуля.</div>`;
+    mainFlight.innerHTML = '';
+    paramsList.innerHTML = '';
+    buildList.innerHTML = '';
+    return;
+  }
+
+  const sim = simulate(v0, angleDeg, h1, h2, gap, landLen);
+  const geom = getGeom(h1, h2, angleDeg, gap, landLen);
+  const dH = geom.dH;
+
+  const rad = h1 / Math.max(0.01, 1 - Math.cos(angleDeg * Math.PI / 180));
+  const sharpRamp = rad < 2.8;
+
+  const rampPts = [];
+  const nPow = Math.max(1.5, Math.min(4, Math.tan(angleDeg * Math.PI / 180) * geom.leftSlope / h1));
+  for (let i = 0; i <= 32; i++) {
+    const u = i / 32;
+    rampPts.push({ x: geom.leftSlope * u, y: -h1 + h1 * Math.pow(u, nPow) + h1 });
+  }
+  const rampArea = profileArea(rampPts);
+  const gapAreaAbs = gap * (h1 + (h1 + dH)) / 2;
+
+  const landPts = [];
+  for (let i = 0; i <= 32; i++) {
+    const u = i / 32;
+    landPts.push({ x: landLen * u, y: landingRelY(u, dH, h1) + h1 });
+  }
+  const landAreaAbs = profileArea(landPts);
+
+  const totalArea = rampArea + gapAreaAbs + landAreaAbs;
+  const volume = totalArea * width;
+  const wheelbarrows = Math.ceil(volume / WHEELBARROW_M3);
+
+  const pct = Math.round(sim.landU * 100);
+  const distFromStart = Math.max(0, sim.xLand - gap);
+
+  let verdictHtml = '';
+  if (sim.hitType === 'gap') {
+    verdictHtml = `<div class="verdict bad">НЕДОЛЁТ. До начала приземления не хватает ${(gap - sim.xLand).toFixed(1)} м. Добавь скорости или сделай угол вылета больше.</div>`;
+  } else if (sim.hitType === 'landing') {
+    if (sim.impactAngle > IMPACT_LIMIT) {
+      verdictHtml = `<div class="verdict warn">Жёсткое приземление: угол входа ${sim.impactAngle.toFixed(0)}° (комфортно до ${IMPACT_LIMIT}°). Удлини приземление или сбавь скорость.</div>`;
+    } else {
+      verdictHtml = `<div class="verdict good">Приземление в цель. Падение в ${distFromStart.toFixed(1)} м от начала горки (${pct}% её длины). Угол входа ${sim.impactAngle.toFixed(0)}°.</div>`;
+    }
+  } else {
+    verdictHtml = `<div class="verdict bad">ПЕРЕЛЁТ. Улетишь за приземление на ${(sim.xLand - gap - landLen).toFixed(1)} м. Сбавь скорость.</div>`;
+  }
+
+  if (sharpRamp) {
+    verdictHtml += `<div class="verdict warn" style="margin-top:6px;">Слишком резкий радиус вылета (${rad.toFixed(1)} м, меньше 2.8 м) — на заезде сильно прожмёт вилку.</div>`;
+  }
+  verdictEl.innerHTML = verdictHtml;
+
+  mainFlight.innerHTML =
+    flightCard('Куда прилетит', sim.xLand.toFixed(1), 'м') +
+    flightCard('Начало приземления', gap.toFixed(1), 'м') +
+    flightCard('Угол входа', sim.impactAngle.toFixed(0), '°') +
+    flightCard('Скорость входа', (sim.vLand * 3.6).toFixed(0), 'км/ч');
+
+  paramsList.innerHTML =
+    infoRow('Высота вылета', h1.toFixed(1) + ' м') +
+    infoRow('Высота приземления', h2.toFixed(1) + ' м') +
+    infoRow('Угол вылета', angleDeg.toFixed(0) + '°') +
+    infoRow('Длина разрыва', gap.toFixed(1) + ' м') +
+    infoRow('Длина приземления', landLen.toFixed(1) + ' м') +
+    infoRow('Ширина фигуры', width.toFixed(1) + ' м');
+
+  buildList.innerHTML =
+    infoRow('Высота полёта', sim.maxY.toFixed(1) + ' м') +
+    infoRow('Время в воздухе', sim.flightTime.toFixed(2) + ' с') +
+    infoRow('Радиус вылета', rad.toFixed(1) + ' м') +
+    infoRow('Объём грунта', volume.toFixed(2) + ' м³') +
+    infoRow('Нужно тачек', wheelbarrows.toString() + ' шт');
+
+  draw(sim, geom, landLen, h1, h2, angleDeg, gap);
+}
+
+function flightCard(name, val, unit) {
+  return `<div class="flight-card">
+    <div class="name">${name}</div>
+    <div class="val">${val} <span class="unit">${unit}</span></div>
+  </div>`;
+}
+
+function infoRow(name, val) {
+  return `<div class="info-row">
+    <div class="name">${name}</div>
+    <div class="val">${val}</div>
+  </div>`;
+}
+
+function autoSpeed() {
+  const angleDeg = parseFloat(document.getElementById('angle').value);
+  const h1 = parseFloat(document.getElementById('height').value);
+  const h2 = parseFloat(document.getElementById('landHeight').value);
+  const gap = parseFloat(document.getElementById('gap').value);
+  const landLen = parseFloat(document.getElementById('land').value);
+  if ([angleDeg, h1, h2, gap, landLen].some(v => isNaN(v))) return;
+
+  let lo = 5, hi = 120;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    const sim = simulate(mid / 3.6, angleDeg, h1, h2, gap, landLen);
+    if (sim.hitType === 'gap') lo = mid;
+    else if (sim.hitType === 'landing') {
+      if (sim.landU < 0.5) lo = mid;
+      else hi = mid;
+    } else hi = mid;
+  }
+  document.getElementById('speed').value = Math.round((lo + hi) / 2);
+  clearActivePresets();
+  calc();
+}
+
+function autoLandLen() {
+  const v0kmh = parseFloat(document.getElementById('speed').value);
+  const angleDeg = parseFloat(document.getElementById('angle').value);
+  const h1 = parseFloat(document.getElementById('height').value);
+  const h2 = parseFloat(document.getElementById('landHeight').value);
+  const gap = parseFloat(document.getElementById('gap').value);
+  if ([v0kmh, angleDeg, h1, h2, gap].some(v => isNaN(v))) return;
+  const v0 = v0kmh / 3.6;
+
+  let bestLandLen = 3.5, bestDiff = Infinity;
+  for (let ll = 1; ll <= 12; ll += 0.05) {
+    const sim = simulate(v0, angleDeg, h1, h2, gap, ll);
+    if (sim.hitType === 'landing') {
+      const diff = Math.abs(sim.landU - 0.5) + Math.max(0, sim.impactAngle - 20) * 0.1;
+      if (diff < bestDiff) { bestDiff = diff; bestLandLen = ll; }
+    }
+  }
+  document.getElementById('land').value = Math.round(bestLandLen * 10) / 10;
+  clearActivePresets();
+  calc();
+}
+
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+    return this;
+  };
+}
+
+let lastSim = null, lastMeta = null;
+function draw(sim, geom, landLen, h1, h2, angleDeg, gap) {
+  lastSim = sim;
+  lastMeta = { geom, landLen, h1, h2, angleDeg, gap };
+  renderScene(sim, geom, landLen, h1, h2, angleDeg, gap);
+}
+
+function renderScene(sim, geom, landLen, h1, h2, angleDeg, gap) {
+  const canvas = document.getElementById('canvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  const padL = 38, padR = 38, padT = 18, padB = 28;
+
+  const { leftSlope, p1x, p2x, p2y, dH } = geom;
+  const worldW = leftSlope + gap + landLen + 2;
+
+  const topY = Math.max(sim.maxY, 0.2) * 1.15;
+  const worldH = topY + h1;
+
+  const baseScale = Math.min((W - padL - padR) / worldW, (H - padT - padB) / worldH);
+  const scale = baseScale * view.zoom;
+  const originX = padL + (W - padL - padR - worldW * baseScale) / 2 + view.panX;
+  const usedH = worldH * baseScale;
+  const extraTop = (H - padT - padB - usedH) / 2;
+  const actualGroundY = padT + extraTop + usedH + view.panY;
+  const tableY = actualGroundY - h1 * scale;
+
+  const toX = x => originX + x * scale;
+  const toY = y => tableY - y * scale;
+
+  ctx.fillStyle = '#08080b';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+  for (let gx = 0; gx < W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+  for (let gy = 0; gy < H; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+  ctx.fillStyle = '#0d0d11';
+  ctx.fillRect(0, actualGroundY, W, H - actualGroundY);
+  ctx.strokeStyle = '#24242c';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(padL - 8, actualGroundY); ctx.lineTo(W - padR + 8, actualGroundY); ctx.stroke();
+
+  ctx.fillStyle = '#191920';
+  ctx.beginPath();
+  ctx.moveTo(toX(p1x), toY(-h1));
+  ctx.lineTo(toX(p1x), toY(0));
+  ctx.lineTo(toX(p2x), toY(p2y));
+  ctx.lineTo(toX(p2x), toY(-h1));
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#e6e6ea';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(toX(p1x), toY(0)); ctx.lineTo(toX(p2x), toY(p2y)); ctx.stroke();
+
+  const rampPts = [];
+  const nPow = Math.max(1.5, Math.min(4, Math.tan(angleDeg * Math.PI / 180) * p1x / h1));
+  for (let i = 0; i <= 32; i++) {
+    const u = i / 32;
+    rampPts.push({ x: p1x * u, y: -h1 + h1 * Math.pow(u, nPow) });
+  }
+  ctx.fillStyle = 'rgba(184,87,87,0.18)';
+  ctx.beginPath();
+  ctx.moveTo(toX(0), toY(-h1));
+  rampPts.forEach(p => ctx.lineTo(toX(p.x), toY(p.y)));
+  ctx.lineTo(toX(p1x), toY(-h1));
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#b85757';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  rampPts.forEach((p, i) => {
+    const x = toX(p.x), y = toY(p.y);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  const N = 48;
+  ctx.fillStyle = 'rgba(78,159,106,0.13)';
+  ctx.beginPath();
+  ctx.moveTo(toX(p2x), toY(p2y));
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    ctx.lineTo(toX(p2x + landLen * u), toY(landingRelY(u, dH, h1)));
+  }
+  ctx.lineTo(toX(p2x + landLen), toY(-h1));
+  ctx.lineTo(toX(p2x), toY(-h1));
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#4e9f6a';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(toX(p2x), toY(p2y));
+  for (let i = 1; i <= N; i++) {
+    const u = i / N;
+    ctx.lineTo(toX(p2x + landLen * u), toY(landingRelY(u, dH, h1)));
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = '#7ab78f';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const u = 0.2 + (0.75 - 0.2) * i / N;
+    const x = toX(p2x + landLen * u);
+    const y = toY(landingRelY(u, dH, h1));
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = '#08080b';
+  ctx.beginPath(); ctx.arc(toX(p1x), toY(0), 11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#b85757';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(toX(p1x), toY(0), 11, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#b85757';
+  ctx.beginPath(); ctx.arc(toX(p1x), toY(0), 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 11px Consolas';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('1', toX(p1x), toY(0) + 1);
+
+  ctx.fillStyle = '#08080b';
+  ctx.beginPath(); ctx.arc(toX(p2x), toY(p2y), 11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4e9f6a';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(toX(p2x), toY(p2y), 11, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#4e9f6a';
+  ctx.beginPath(); ctx.arc(toX(p2x), toY(p2y), 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#08080b';
+  ctx.fillText('2', toX(p2x), toY(p2y) + 1);
+
+  ctx.strokeStyle = '#4d7fb3';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  sim.points.forEach((p, i) => {
+    const x = toX(p1x + p.x), y = toY(p.y);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = '#b18a45';
+  ctx.beginPath(); ctx.arc(toX(p1x + sim.xLand), toY(sim.yLand), 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#0d0d11';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(toX(p1x + sim.xLand), toY(sim.yLand), 7, 0, Math.PI * 2); ctx.stroke();
+
+  const smallFigure = worldW < 8;
+  const fs = smallFigure ? 9 : 10;
+  drawLabel(ctx, `${h1.toFixed(1)} м`, toX(p1x) - 30, toY(0) - 14, fs);
+  drawLabel(ctx, `${gap.toFixed(1)} м`, toX(p1x + gap / 2), toY(0) + 16, fs);
+  drawLabel(ctx, `${landLen.toFixed(1)} м`, toX(p2x + landLen * 0.55), toY(landingRelY(0.55, dH, h1)) + 16, fs);
+}
+
+function drawLabel(ctx, text, x, y, fontSize) {
+  ctx.font = `bold ${fontSize || 10}px Consolas`;
+  const w = ctx.measureText(text).width + 8;
+  const h = 14;
+  ctx.fillStyle = 'rgba(8,8,11,0.82)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h, w, h, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#d8d8e0';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y - h / 2 + 1);
+}
+
+const canvasEl = document.getElementById('canvas');
+const zoomLevelEl = document.getElementById('zoom-level');
+
+function updateZoomLabel() {
+  zoomLevelEl.textContent = Math.round(view.zoom * 100) + '%';
+}
+
+function zoomBy(factor) {
+  view.zoom = Math.min(5, Math.max(0.4, view.zoom * factor));
+  updateZoomLabel();
+  if (lastSim && lastMeta) {
+    renderScene(lastSim, lastMeta.geom, lastMeta.landLen, lastMeta.h1, lastMeta.h2, lastMeta.angleDeg, lastMeta.gap);
+  }
+}
+
+function resetView() {
+  view = { zoom: 1, panX: 0, panY: 0 };
+  updateZoomLabel();
+
+  document.getElementById('height').value = DEFAULTS.height;
+  document.getElementById('landHeight').value = DEFAULTS.landHeight;
+  document.getElementById('angle').value = DEFAULTS.angle;
+  document.getElementById('gap').value = DEFAULTS.gap;
+  document.getElementById('land').value = DEFAULTS.land;
+  document.getElementById('speed').value = DEFAULTS.speed;
+  document.getElementById('width').value = DEFAULTS.width;
+
+  clearActivePresets();
+  document.getElementById('preset-medium').classList.add('active');
+  calc();
+}
+
+function showTool(name) {
+  ['level','steps','gps','photo'].forEach(n => {
+    const panel = document.getElementById('panel-' + n);
+    const tab = document.getElementById('tab-' + n);
+    if (panel) panel.classList.toggle('open', n === name);
+    if (tab) tab.classList.toggle('active', n === name);
+  });
+}
+
+// === Угломер ===
+let levelEnabled = false;
+let levelCurrent = null;
+let levelHandler = null;
+
+function levelStatus(text) {
+  document.getElementById('levelStatus').textContent = text;
+}
+
+async function toggleLevel() {
+  const btn = document.getElementById('levelToggle');
+
+  if (levelEnabled) {
+    disableLevel();
+    return;
+  }
+
+  if (!('DeviceOrientationEvent' in window)) {
+    levelStatus('Датчик наклона недоступен.');
+    return;
+  }
+
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const perm = await DeviceOrientationEvent.requestPermission();
+      if (perm !== 'granted') {
+        levelStatus('Доступ к датчику наклона не разрешён.');
+        return;
+      }
+    }
+
+    levelEnabled = true;
+    btn.textContent = 'Выключить угломер';
+    levelStatus('Держи телефон вдоль склона вылета.');
+
+    levelHandler = (e) => {
+      const beta = e.beta;
+      const gamma = e.gamma;
+      if (beta == null && gamma == null) return;
+
+      let angle = 0;
+      if (beta != null) {
+        angle = Math.abs(beta);
+        if (angle < 10 && gamma != null) angle = Math.abs(gamma);
+      } else if (gamma != null) {
+        angle = Math.abs(gamma);
+      }
+
+      angle = Math.max(0, Math.min(90, angle));
+
+      levelCurrent = angle;
+      document.getElementById('levelAngle').textContent = Math.round(angle) + '°';
+    };
+
+    window.addEventListener('deviceorientation', levelHandler, true);
+  } catch (err) {
+    levelStatus('Ошибка доступа к датчику: ' + err.message);
+  }
+}
+
+function disableLevel() {
+  levelEnabled = false;
+  const btn = document.getElementById('levelToggle');
+  if (btn) btn.textContent = 'Включить угломер';
+  if (levelHandler) {
+    window.removeEventListener('deviceorientation', levelHandler, true);
+    levelHandler = null;
+  }
+  levelStatus('Угломер выключен.');
+}
+
+function applyLevelAngle() {
+  if (levelCurrent == null) {
+    levelStatus('Сначала включи угломер и наклони телефон.');
+    return;
+  }
+
+  const angle = Math.round(Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, levelCurrent)));
+  document.getElementById('angle').value = angle;
+  clearActivePresets();
+  calc();
+  levelStatus('Угол ' + angle + '° подставлен в поле.');
+}
+
+// === Шагомер ===
+function calcSteps() {
+  const n = parseFloat(document.getElementById('stepsCount').value) || 0;
+  const len = parseFloat(document.getElementById('stepLen').value) || 0;
+  const total = n * len;
+  document.getElementById('stepsResult').textContent = total.toFixed(2) + ' м';
+}
+
+function applyStepsTo(fieldId) {
+  const n = parseFloat(document.getElementById('stepsCount').value) || 0;
+  const len = parseFloat(document.getElementById('stepLen').value) || 0;
+  const total = Math.max(0.5, Math.round(n * len * 10) / 10);
+  document.getElementById(fieldId).value = total;
+  clearActivePresets();
+  calc();
+}
+
+// === GPS-скорость ===
+let gpsWatchId = null;
+let gpsEnabled = false;
+let gpsCurrent = null;
+let gpsLastPos = null;
+
+function gpsStatus(text) {
+  document.getElementById('gpsStatus').textContent = text;
+}
+
+function toggleGps() {
+  const btn = document.getElementById('gpsToggle');
+
+  if (gpsEnabled) {
+    if (gpsWatchId != null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+    }
+    gpsWatchId = null;
+    gpsEnabled = false;
+    gpsLastPos = null;
+    if (btn) btn.textContent = 'Включить GPS';
+    gpsStatus('GPS выключен.');
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    gpsStatus('GPS недоступен в этом браузере.');
+    return;
+  }
+
+  gpsEnabled = true;
+  if (btn) btn.textContent = 'Выключить GPS';
+  gpsStatus('Ловим сигнал GPS…');
+
+  gpsWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const now = pos.timestamp;
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+
+      if (gpsLastPos) {
+        const dt = (now - gpsLastPos.t) / 1000;
+        if (dt > 0.2) {
+          const dist = haversineMeters(gpsLastPos.lat, gpsLastPos.lon, lat, lon);
+          const speed = dist / dt;
+          const kmh = speed * 3.6;
+          gpsCurrent = kmh;
+          document.getElementById('gpsSpeed').textContent = Math.round(kmh) + ' км/ч';
+          gpsStatus('Скорость по GPS обновлена.');
+        }
+      }
+
+      gpsLastPos = { lat, lon, t: now };
+    },
+    (err) => {
+      gpsStatus('Ошибка GPS: ' + err.message);
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+  );
+}
+
+function applyGpsSpeed() {
+  if (gpsCurrent == null) {
+    gpsStatus('Сначала включи GPS и подожди пару секунд.');
+    return;
+  }
+  const kmh = Math.max(5, Math.round(gpsCurrent));
+  document.getElementById('speed').value = kmh;
+  clearActivePresets();
+  calc();
+  gpsStatus('Скорость ' + kmh + ' км/ч подставлена в поле.');
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (d) => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+// === Проверка фото фигуры ===
+function handlePhoto(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = document.getElementById('photoPreview');
+    img.src = ev.target.result;
+    img.style.display = 'block';
+    img.onload = () => analyzePhoto(img);
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearPhoto() {
+  const img = document.getElementById('photoPreview');
+  img.src = '';
+  img.style.display = 'none';
+  document.getElementById('photoInput').value = '';
+  document.getElementById('photoAdvice').innerHTML =
+    '<p style="color:#8a8a96;font-size:0.68rem;">Загрузи фото фигуры сбоку — оценим примерный угол вылета, зелень, камни и дадим советы.</p>';
+}
+
+function analyzePhoto(img) {
+  const W = 160, H = 120;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, W, H);
+
+  let data;
+  try {
+    data = ctx.getImageData(0, 0, W, H).data;
+  } catch (err) {
+    document.getElementById('photoAdvice').innerHTML =
+      '<p style="color:#e4b6b6;font-size:0.7rem;">Не удалось прочитать пиксели фото.</p>';
+    return;
+  }
+
+  let green = 0, darkGreen = 0, gray = 0, dark = 0, bright = 0, total = W * H;
+  let sumTopLum = 0, sumBotLum = 0, countTop = 0, countBot = 0;
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      if (g > r * 1.15 && g > b * 1.1) {
+        green++;
+        if (lum < 80) darkGreen++;
+      } else if (Math.abs(r - g) < 20 && Math.abs(g - b) < 20 && lum > 60 && lum < 180) {
+        gray++;
+      }
+
+      if (lum < 50) dark++;
+      if (lum > 190) bright++;
+
+      if (y < H / 2) { sumTopLum += lum; countTop++; }
+      else { sumBotLum += lum; countBot++; }
+    }
+  }
+
+  const boundaryY = new Array(W).fill(-1);
+  for (let x = 0; x < W; x++) {
+    for (let y = H - 1; y >= 0; y--) {
+      const i = (y * W + x) * 4;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isSky = (b > r + 15 && b > g + 10) || lum > 190;
+      if (!isSky) {
+        boundaryY[x] = y;
+        break;
+      }
+    }
+  }
+
+  const third = Math.floor(W / 3);
+  let sumAngle = 0, countAngle = 0;
+
+  for (let x = 2; x < third; x++) {
+    const y0 = boundaryY[x - 1];
+    const y1 = boundaryY[x];
+    if (y0 >= 0 && y1 >= 0) {
+      const dy = y0 - y1;
+      const dx = 1;
+      let ang = Math.atan2(-dy, dx) * 180 / Math.PI;
+      if (ang > -60 && ang < 80) {
+        sumAngle += ang;
+        countAngle++;
+      }
+    }
+  }
+
+  const approxAngle = countAngle > 8 ? sumAngle / countAngle : null;
+
+  const greenPct = Math.round(green / total * 100);
+  const darkGreenPct = Math.round(darkGreen / total * 100);
+  const grayPct = Math.round(gray / total * 100);
+  const darkPct = Math.round(dark / total * 100);
+  const brightPct = Math.round(bright / total * 100);
+  const topLum = countTop ? sumTopLum / countTop : 0;
+  const botLum = countBot ? sumBotLum / countBot : 0;
+
+  const tips = [];
+
+  if (approxAngle !== null) {
+    const a = Math.round(approxAngle);
+    if (a < 12) {
+      tips.push(`По контуру угол вылета выглядит пологим (~${a}°). Для дёрта обычно нужно 18–28°: подними край или сделай склон круче.`);
+    } else if (a > 38) {
+      tips.push(`По контуру угол вылета выглядит крутым (~${a}°). Прыжок будет высоким, но вход жёстким: удлини приземление или уменьши угол.`);
+    } else {
+      tips.push(`По контуру угол вылета примерно ~${a}°. Это в нормальном диапазоне для дёрта (18–30°).`);
+    }
+    tips.push('Оценка приблизительная: для точного угла используй угломер.');
+  } else {
+    tips.push('Не удалось оценить угол по фото: фигура плохо видна или снята не сбоку. Сделай фото строго сбоку, чтобы в кадре были вылет, разрыв и приземление.');
+  }
+
+  if (greenPct >= 25) {
+    tips.push(`Много зелени (~${greenPct}%): кусты/трава в зоне разгона и приземления будут тормозить — выкоси и подрежь.`);
+  } else if (greenPct < 10) {
+    tips.push('Зелени почти нет — площадка открытая. Проверь только корни и пеньки.');
+  }
+
+  if (darkGreenPct >= 8) {
+    tips.push(`Тёмно-зелёные участки (~${darkGreenPct}%): густые кусты или тень. Убери их в первую очередь.`);
+  }
+
+  if (grayPct >= 25) {
+    tips.push(`Серые участки (~${grayPct}%): камни/щебень/бетон. Камни в зоне приземления убрать.`);
+  }
+
+  if (darkPct >= 30) {
+    tips.push(`Много тёмных зон (~${darkPct}%): тень или низина. Проверь воду и сделай дренаж.`);
+  }
+
+  if (brightPct >= 35) {
+    tips.push(`Много светлых зон (~${brightPct}%): открытое небо/поляна — хорошо для разгонки и обзора.`);
+  }
+
+  if (botLum - topLum > 25) {
+    tips.push('Низ кадра светлее верха — похоже на подъём/склон. Удобно для вылета снизу, приземление выше или на том же уровне.');
+  } else if (topLum - botLum > 25) {
+    tips.push('Верх светлее низа — похоже на спуск. Для вылета сверху нужно длинное приземление или приземление ниже.');
+  } else {
+    tips.push('Перепад яркости ровный — местность относительно плоская. Можно ставить фигуру с одинаковыми высотами.');
+  }
+
+  tips.push('Проверь центр кадра: линию полёта лучше ставить туда. По краям убери высокие ветки и камни.');
+
+  const html = '<ul>' + tips.map(t => `<li>${t}</li>`).join('') + '</ul>';
+  document.getElementById('photoAdvice').innerHTML = html;
+}
+
+canvasEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoomBy(e.deltaY < 0 ? 1.1 : 0.9);
+}, { passive: false });
+
+let pinchStart = null;
+let pointers = new Map();
+let dragTarget = null;
+
+function getCanvasCoords(e) {
+  const rect = canvasEl.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+canvasEl.addEventListener('pointerdown', (e) => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchStart = {
+      dist: Math.hypot(a.x - b.x, a.y - b.y),
+      zoom: view.zoom
+    };
+    dragTarget = null;
+    return;
+  }
+
+  if (pointers.size === 1 && editMode && lastMeta) {
+    const { x, y } = getCanvasCoords(e);
+    const W = canvasEl.clientWidth, H = canvasEl.clientHeight;
+    const padL = 38, padR = 38, padT = 18, padB = 28;
+    const { geom, h1, landLen, gap } = lastMeta;
+    const worldW = geom.leftSlope + gap + landLen + 2;
+    const topY = Math.max(lastSim.maxY, 0.2) * 1.15;
+    const worldH = topY + h1;
+    const baseScale = Math.min((W - padL - padR) / worldW, (H - padT - padB) / worldH);
+    const scale = baseScale * view.zoom;
+    const originX = padL + (W - padL - padR - worldW * baseScale) / 2 + view.panX;
+    const usedH = worldH * baseScale;
+    const extraTop = (H - padT - padB - usedH) / 2;
+    const actualGroundY = padT + extraTop + usedH + view.panY;
+    const tableY = actualGroundY - h1 * scale;
+    const p1px = originX + geom.p1x * scale, p1py = tableY;
+    const p2px = originX + geom.p2x * scale, p2py = tableY - geom.dH * scale;
+
+    if (Math.hypot(x - p1px, y - p1py) < 32) {
+      dragTarget = 1;
+      e.preventDefault();
+      return;
+    }
+    if (Math.hypot(x - p2px, y - p2py) < 32) {
+      dragTarget = 2;
+      e.preventDefault();
+      return;
+    }
+  }
+}, { passive: false });
+
+canvasEl.addEventListener('pointermove', (e) => {
+  if (pointers.has(e.pointerId)) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+
+  if (pointers.size === 2 && pinchStart) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    view.zoom = Math.min(5, Math.max(0.4, pinchStart.zoom * (dist / pinchStart.dist)));
+    updateZoomLabel();
+    if (lastSim && lastMeta) {
+      renderScene(lastSim, lastMeta.geom, lastMeta.landLen, lastMeta.h1, lastMeta.h2, lastMeta.angleDeg, lastMeta.gap);
+    }
+    return;
+  }
+
+  if (dragTarget && lastMeta) {
+    const { x, y } = getCanvasCoords(e);
+    const W = canvasEl.clientWidth, H = canvasEl.clientHeight;
+    const padL = 38, padR = 38, padT = 18, padB = 28;
+    const { geom, h1, gap, landLen } = lastMeta;
+    const worldW = geom.leftSlope + gap + landLen + 2;
+    const topY = Math.max(lastSim.maxY, 0.2) * 1.15;
+    const worldH = topY + h1;
+    const baseScale = Math.min((W - padL - padR) / worldW, (H - padT - padB) / worldH);
+    const scale = baseScale * view.zoom;
+    const originX = padL + (W - padL - padR - worldW * baseScale) / 2 + view.panX;
+    const usedH = worldH * baseScale;
+    const extraTop = (H - padT - padB - usedH) / 2;
+    const actualGroundY = padT + extraTop + usedH + view.panY;
+    const tableY = actualGroundY - h1 * scale;
+
+    const worldX = (x - originX) / scale;
+    const worldY = (tableY - y) / scale;
+
+    if (dragTarget === 1) {
+      const newH1 = Math.max(0.5, Math.min(4, h1 - worldY));
+      document.getElementById('height').value = Math.round(newH1 * 10) / 10;
+      if (worldX > 0.3) {
+        const newAngle = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, Math.round(Math.atan2(newH1, worldX) * 180 / Math.PI)));
+        document.getElementById('angle').value = newAngle;
+      }
+      clearActivePresets();
+      calc();
+    } else if (dragTarget === 2) {
+      const newGap = Math.max(1, Math.min(20, worldX - geom.leftSlope));
+      document.getElementById('gap').value = Math.round(newGap * 10) / 10;
+      const newH2 = Math.max(0.5, Math.min(4, h1 + worldY));
+      document.getElementById('landHeight').value = Math.round(newH2 * 10) / 10;
+      clearActivePresets();
+      calc();
+    }
+    return;
+  }
+});
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchStart = null;
+  if (pointers.size === 0) dragTarget = null;
+}
+canvasEl.addEventListener('pointerup', endPointer);
+canvasEl.addEventListener('pointercancel', endPointer);
+
+window.addEventListener('load', () => {
+  document.getElementById('preset-medium').classList.add('active');
+  updateZoomLabel();
+  calcSteps();
+  calc();
+});
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(calc, 80);
+});
+window.addEventListener('orientationchange', () => setTimeout(calc, 150));
+</script>
+</body>
+</html>
