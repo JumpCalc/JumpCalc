@@ -1,0 +1,3457 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>JumpCalc — MTB Dirt Jump Calculator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f5f5f7">
+<script>
+/* Ставим тему до первой отрисовки, чтобы не было мигания */
+(function () {
+  try {
+    var t = localStorage.getItem('jumpcalc_theme_v1') || 'system';
+    var d = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', t === 'sun' ? 'sun' : (d ? 'dark' : 'light'));
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'light');
+  }
+})();
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    color-scheme: light;
+    --tr: background-color .28s ease, color .28s ease, border-color .28s ease, box-shadow .28s ease;
+
+    --bg: #f5f5f7;
+    --surface: rgba(255,255,255,0.62);
+    --surface-solid: #ffffff;
+    --surface-2: rgba(251,251,253,0.55);
+    --surface-3: rgba(236,236,241,0.62);
+    --input-bg: rgba(255,255,255,0.6);
+    --text: #1d1d1f;
+    --text-2: #3a3a3c;
+    --muted: #6e6e73;
+    --line: rgba(210,210,215,0.9);
+    --line-soft: rgba(225,225,232,0.8);
+    --accent: #0071e3;
+    --accent-soft: rgba(0,113,227,0.1);
+    --good: #1f7a45;
+    --good-bg: #eff8f2;
+    --good-line: #bfe3cd;
+    --bad: #b3261e;
+    --bad-bg: #fbf0ef;
+    --bad-line: #efc5c2;
+    --warn: #8a6100;
+    --warn-bg: #fcf6e8;
+    --warn-line: #ead9ad;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.6);
+    --glass-shadow: 0 8px 32px rgba(0,0,0,0.14), inset 0 1px 0 rgba(255,255,255,0.55);
+    --sidebar-bg: rgba(255,255,255,0.48);
+    --sidebar-line: rgba(210,210,215,0.6);
+    --overlay: rgba(20,20,30,0.22);
+    --glass-border: rgba(255,255,255,0.6);
+    --glow-opacity: 0.55;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0a0a0c;
+    --surface: rgba(24,24,28,0.58);
+    --surface-solid: #121214;
+    --surface-2: rgba(16,16,19,0.5);
+    --surface-3: rgba(34,34,40,0.6);
+    --input-bg: rgba(18,18,22,0.6);
+    --text: #f0f0f2;
+    --text-2: #c4c4cc;
+    --muted: #8e8e93;
+    --line: rgba(60,60,68,0.9);
+    --line-soft: rgba(44,44,50,0.8);
+    --accent: #4da3ff;
+    --accent-soft: rgba(77,163,255,0.14);
+    --good: #3f9b63;
+    --good-bg: #0f1a13;
+    --good-line: #2d5a40;
+    --bad: #c0524c;
+    --bad-bg: #1d1010;
+    --bad-line: #5e302d;
+    --warn: #b88f3a;
+    --warn-bg: #1b160c;
+    --warn-line: #5c4b2a;
+    --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+    --glass-shadow: 0 8px 32px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07);
+    --sidebar-bg: rgba(18,18,24,0.5);
+    --sidebar-line: rgba(60,60,70,0.55);
+    --overlay: rgba(0,0,0,0.5);
+    --glass-border: rgba(255,255,255,0.1);
+    --glow-opacity: 0.3;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root { --tr: background-color 0s, color 0s, border-color 0s, box-shadow 0s; }
+  }
+
+  /* Единый плавный переход темы для всех элементов.
+     Более специфичные правила ниже обязательно включают var(--tr). */
+  *, *::before, *::after { transition: var(--tr); }
+
+  html, body { min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    transition: var(--tr);
+  }
+
+  /* Мягкое цветное свечение за стеклом (плавно меняется через opacity) */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(520px 420px at 12% 8%, rgba(0,113,227,0.35), transparent 70%),
+      radial-gradient(560px 460px at 92% 22%, rgba(175,82,222,0.28), transparent 70%),
+      radial-gradient(600px 480px at 50% 100%, rgba(52,199,89,0.22), transparent 70%);
+    opacity: var(--glow-opacity);
+    transition: opacity .28s ease;
+  }
+
+  /* СТЕКЛО */
+  .glass {
+    background-color: var(--surface);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid var(--glass-border);
+  }
+
+  .app { display: flex; min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 232px;
+    flex: 0 0 232px;
+    background-color: var(--sidebar-bg);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border-right: 1px solid var(--sidebar-line);
+    padding: 18px 12px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    z-index: 30;
+    transition: transform 0.28s cubic-bezier(.22,.8,.3,1), var(--tr);
+  }
+  .sidebar-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6px 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 9px;
+    background-color: var(--text); color: var(--surface-solid);
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 12px;
+  }
+  .brand h1 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; }
+  .brand .sub { font-size: 0.62rem; color: var(--muted); }
+
+  .nav-group-title {
+    font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); padding: 10px 10px 6px; font-weight: 600;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px; border-radius: 9px;
+    font-size: 0.82rem; font-weight: 500;
+    color: var(--text-2); cursor: pointer;
+    text-decoration: none; border: 1px solid transparent; background-color: transparent;
+    width: 100%; text-align: left;
+    transition: var(--tr);
+    touch-action: manipulation;
+  }
+  .nav-item:hover { background-color: var(--surface-3); }
+  .nav-item.active { background-color: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-icon { width: 18px; height: 18px; display: grid; place-items: center; font-size: 0.85rem; }
+
+  .sidebar-bottom {
+    margin-top: 18px; padding: 12px 6px 0;
+    border-top: 1px solid var(--sidebar-line);
+    font-size: 0.62rem; color: var(--muted); line-height: 1.5;
+  }
+
+  .content { flex: 1; min-width: 0; padding: 16px 18px 40px; }
+  .content-inner { max-width: 860px; margin: 0 auto; }
+
+  .mobile-bar {
+    display: none; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 2px 2px 14px;
+  }
+  .mobile-menu-btn {
+    width: 36px; height: 36px; border-radius: 9px;
+    border: 1px solid var(--glass-border);
+    background-color: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text); font-size: 1rem; cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  /* Оверлей: всегда в DOM на мобильных, скрыт через opacity/visibility — чтобы затухал плавно */
+  .overlay {
+    display: none; position: fixed; inset: 0;
+    background-color: var(--overlay);
+    backdrop-filter: blur(6px) saturate(130%);
+    -webkit-backdrop-filter: blur(6px) saturate(130%);
+    z-index: 25;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.28s ease, visibility 0.28s ease, var(--tr);
+  }
+  .overlay.open { opacity: 1; visibility: visible; pointer-events: auto; }
+
+  @media (max-width: 820px) {
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0;
+      height: auto;
+      width: min(280px, 84vw);
+      flex: none;
+      margin: 0;
+      transform: translateX(-105%);
+      border: 1px solid var(--glass-border);
+      border-left: none;
+      border-radius: 0 22px 22px 0;
+      box-shadow: none;
+      will-change: transform;
+    }
+    .sidebar.open { transform: translateX(0); box-shadow: var(--glass-shadow); }
+    .overlay { display: block; }
+    .mobile-bar { display: flex; }
+    .content { padding: 12px 12px 30px; }
+  }
+
+  /* THEME SWITCH */
+  .theme-switch {
+    display: inline-flex;
+    background-color: var(--surface-3);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .theme-switch button {
+    border: none; background-color: transparent;
+    color: var(--muted);
+    font-size: 0.66rem; font-weight: 600;
+    padding: 5px 9px; border-radius: 999px;
+    cursor: pointer;
+    transition: var(--tr);
+    touch-action: manipulation;
+  }
+  .theme-switch button.active {
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  }
+
+  /* PAGES / CARDS */
+  .page { display: none; animation: rise 0.25s ease-out; }
+  .page.active { display: block; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card {
+    background-color: var(--surface);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+    transition: var(--tr);
+  }
+  .card h2 {
+    font-size: 0.68rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    font-weight: 600; margin-bottom: 12px;
+  }
+
+  /* Матовое стекло для кнопок */
+  .presets button, .step-btn, .btn-auto, .tools button, .tool-tabs button,
+  .tool-buttons button, .photo-controls label, .photo-controls button,
+  .guide-toggle, .saved-item button {
+    backdrop-filter: blur(10px) saturate(150%);
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+    border: 1px solid var(--glass-border);
+  }
+
+  .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .presets button {
+    padding: 9px 4px; font-size: 0.76rem; font-weight: 600;
+    background-color: var(--surface-3); border-radius: 10px;
+    color: var(--muted); cursor: pointer;
+    transition: var(--tr), transform 0.1s;
+    touch-action: manipulation;
+  }
+  .presets button:active { transform: scale(0.97); }
+  .presets button.active { background-color: var(--text); color: var(--surface-solid); }
+
+  .fields-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 600px) { .fields-grid { grid-template-columns: 1fr 1fr; } }
+
+  .field {
+    background-color: var(--surface-2);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    padding: 10px 11px;
+    transition: var(--tr);
+  }
+  .field:focus-within { border-color: var(--accent); }
+  .field-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px; gap: 8px;
+  }
+  .field label { font-size: 0.76rem; font-weight: 500; color: var(--text-2); }
+  .help-btn {
+    background-color: transparent; border: none;
+    color: var(--muted); font-size: 0.7rem; cursor: pointer;
+    padding: 1px 4px; border-radius: 4px;
+  }
+  .help-box {
+    max-height: 0; overflow: hidden;
+    font-size: 0.7rem; color: var(--muted); line-height: 1.4;
+    transition: max-height 0.25s ease, margin-top 0.25s ease, opacity 0.2s, color .28s ease;
+    opacity: 0; margin-top: 0;
+  }
+  .help-box.open { max-height: 90px; margin-top: 6px; opacity: 1; }
+
+  .input-row { display: flex; align-items: center; gap: 6px; }
+  .input-row input {
+    flex: 1; min-width: 0;
+    padding: 8px 6px;
+    font-size: 0.95rem; font-weight: 600;
+    background-color: var(--input-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--text);
+    outline: none; text-align: center;
+    transition: var(--tr);
+  }
+  .input-row input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .step-btn {
+    width: 32px; height: 32px;
+    font-size: 1rem; font-weight: 600;
+    background-color: var(--surface-3);
+    border-radius: 8px;
+    color: var(--text-2); cursor: pointer;
+    transition: var(--tr), transform 0.1s;
+    user-select: none; touch-action: manipulation;
+  }
+  .step-btn:hover { background-color: var(--line-soft); }
+  .step-btn:active { transform: scale(0.94); }
+
+  .actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+  @media (min-width: 600px) { .actions { grid-template-columns: 1fr 1fr; } }
+  .btn-auto {
+    width: 100%; padding: 11px 10px;
+    font-size: 0.8rem; font-weight: 600;
+    background-color: var(--surface-3);
+    border-radius: 11px;
+    color: var(--text); cursor: pointer;
+    transition: var(--tr), transform 0.1s;
+    touch-action: manipulation;
+  }
+  .btn-auto:hover { background-color: var(--line-soft); }
+  .btn-auto:active { transform: scale(0.98); }
+
+  canvas {
+    width: 100%; height: 240px; display: block;
+    border-radius: 12px;
+    background-color: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    touch-action: pan-y;
+    -webkit-user-select: none; user-select: none;
+  }
+  @media (min-width: 700px) { canvas { height: 330px; } }
+
+  .tools {
+    display: flex; gap: 6px; margin-top: 10px;
+    align-items: center; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .tools button {
+    background-color: var(--surface-3); border-radius: 8px;
+    color: var(--text-2); font-weight: 600; font-size: 0.72rem;
+    padding: 7px 10px; cursor: pointer;
+    transition: var(--tr), transform 0.1s;
+    touch-action: manipulation;
+  }
+  .tools button:hover { background-color: var(--line-soft); }
+  .tools button:active { transform: scale(0.96); }
+  .zoom-level {
+    font-size: 0.68rem; color: var(--muted);
+    min-width: 42px; text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .edit-toggle { color: var(--muted); }
+  .edit-toggle.on { background-color: var(--text); color: var(--surface-solid); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 9px; font-size: 0.64rem; color: var(--muted); }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  .section-title {
+    margin-top: 14px; margin-bottom: 6px;
+    font-size: 0.64rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
+  }
+  .verdict {
+    padding: 11px 13px; border-radius: 11px;
+    font-size: 0.82rem; font-weight: 500; line-height: 1.45;
+    background-color: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    color: var(--text-2);
+  }
+  .verdict.good { background-color: var(--good-bg); border-color: var(--good-line); color: var(--good); }
+  .verdict.bad  { background-color: var(--bad-bg); border-color: var(--bad-line); color: var(--bad); }
+  .verdict.warn { background-color: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
+  .verdict.info { background-color: var(--surface-2); border-color: var(--line-soft); color: var(--text-2); }
+
+  .main-flight { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .flight-card {
+    background-color: var(--surface-2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    padding: 10px 11px;
+  }
+  .flight-card .name { font-size: 0.64rem; color: var(--muted); margin-bottom: 3px; }
+  .flight-card .val { font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .flight-card .unit { font-size: 0.66rem; color: var(--muted); font-weight: 400; }
+
+  .info-list {
+    background-color: var(--surface-2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line-soft); border-radius: 12px; padding: 2px 12px;
+  }
+  .info-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+  .info-row:last-child { border-bottom: none; }
+  .info-row .name { font-size: 0.74rem; color: var(--muted); }
+  .info-row .val { font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* TOOLS */
+  .tool-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tool-tabs button {
+    padding: 6px 10px; font-size: 0.7rem; font-weight: 600;
+    background-color: var(--surface-3); border-radius: 999px;
+    color: var(--muted); cursor: pointer;
+    transition: var(--tr);
+    touch-action: manipulation;
+  }
+  .tool-tabs button.active { background-color: var(--text); color: var(--surface-solid); }
+  .tool-panel { display: none; }
+  .tool-panel.open { display: block; animation: rise 0.22s ease-out; }
+
+  .tool-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .tool-field {
+    background-color: var(--surface-2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line-soft); border-radius: 12px;
+    padding: 8px 9px;
+  }
+  .tool-field label { font-size: 0.64rem; color: var(--muted); display: block; margin-bottom: 3px; }
+  .tool-field input {
+    width: 100%; padding: 8px 4px; font-size: 0.86rem; font-weight: 600;
+    background-color: var(--input-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); outline: none; text-align: center;
+  }
+  .tool-result {
+    font-size: 0.92rem; font-weight: 700; color: var(--accent);
+    font-variant-numeric: tabular-nums; margin: 4px 0 9px;
+  }
+  .tool-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tool-buttons button {
+    padding: 9px 8px; font-size: 0.72rem; font-weight: 600;
+    background-color: var(--surface-3); border-radius: 10px;
+    color: var(--text); cursor: pointer;
+    transition: var(--tr), transform 0.1s;
+    touch-action: manipulation;
+  }
+  .tool-buttons button:hover { background-color: var(--line-soft); }
+  .tool-buttons button:active { transform: scale(0.98); }
+  .tool-note { font-size: 0.66rem; color: var(--muted); line-height: 1.4; margin-top: 6px; }
+
+  .photo-instructions {
+    background-color: var(--surface-2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line-soft); border-radius: 12px;
+    padding: 9px 11px; margin-bottom: 9px;
+    font-size: 0.7rem; color: var(--muted); line-height: 1.5;
+  }
+  .photo-instructions b { color: var(--text); }
+  .photo-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .photo-controls label, .photo-controls button {
+    display: block; padding: 10px 8px; font-size: 0.74rem; font-weight: 600;
+    background-color: var(--surface-3); border-radius: 10px;
+    color: var(--text); cursor: pointer; text-align: center;
+    transition: var(--tr), transform 0.1s;
+    touch-action: manipulation;
+  }
+  .photo-controls label:active, .photo-controls button:active { transform: scale(0.98); }
+  #photoInput { display: none; }
+  .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+  .photo-thumb {
+    position: relative; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--line-soft); background-color: var(--surface-2);
+    aspect-ratio: 4 / 3;
+  }
+  .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-thumb .idx {
+    position: absolute; left: 6px; top: 6px;
+    background-color: rgba(0,0,0,0.6); color: #fff;
+    font-size: 0.6rem; padding: 2px 6px; border-radius: 6px;
+  }
+  .photo-thumb .del {
+    position: absolute; right: 6px; top: 6px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background-color: rgba(0,0,0,0.6); color: #fff;
+    border: none; cursor: pointer; font-size: 0.7rem;
+  }
+  .photo-advice { margin-top: 8px; font-size: 0.74rem; line-height: 1.5; color: var(--text-2); }
+  .photo-advice ul { padding-left: 17px; }
+  .photo-advice li { margin-bottom: 5px; }
+  .photo-warning { margin-top: 8px; font-size: 0.66rem; color: var(--muted); line-height: 1.45; }
+
+  /* SAVE */
+  .save-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; }
+  .save-row input {
+    padding: 9px 10px; font-size: 0.84rem; font-weight: 500;
+    background-color: var(--input-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); outline: none;
+  }
+  .save-row button {
+    padding: 9px 14px; font-size: 0.76rem; font-weight: 600;
+    background-color: var(--text); border: none; border-radius: 10px;
+    color: var(--surface-solid); cursor: pointer;
+    transition: var(--tr), transform 0.1s;
+    touch-action: manipulation;
+  }
+  .save-row button:active { transform: scale(0.98); }
+  .saved-list { display: flex; flex-direction: column; gap: 6px; }
+  .saved-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 10px;
+    background-color: var(--surface-2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line-soft); border-radius: 10px;
+  }
+  .saved-item .meta { font-size: 0.72rem; color: var(--text-2); }
+  .saved-item .meta b { color: var(--text); }
+  .saved-item .actions { display: flex; gap: 6px; margin: 0; }
+  .saved-item button {
+    padding: 6px 9px; font-size: 0.68rem; font-weight: 600;
+    background-color: var(--surface-3); border-radius: 8px;
+    color: var(--text-2); cursor: pointer;
+  }
+  .saved-empty { font-size: 0.72rem; color: var(--muted); }
+
+  /* GUIDE */
+  .guide-toggle {
+    width: 100%; padding: 12px 14px; font-size: 0.8rem; font-weight: 600;
+    background-color: var(--surface-3); border-radius: 12px;
+    color: var(--text); cursor: pointer; text-align: left;
+    display: flex; align-items: center; justify-content: space-between;
+    transition: var(--tr);
+    touch-action: manipulation;
+  }
+  .guide-toggle:hover { background-color: var(--line-soft); }
+  .guide-body {
+    max-height: 0; overflow: hidden;
+    transition: max-height 0.32s ease, margin-top 0.2s ease, opacity 0.25s, color .28s ease;
+    opacity: 0; margin-top: 0;
+  }
+  .guide-body.open { max-height: 1200px; margin-top: 12px; opacity: 1; }
+  .guide-body-inner { font-size: 0.74rem; line-height: 1.55; color: var(--text-2); }
+  .guide-body h3 {
+    font-size: 0.66rem; color: var(--muted); margin: 12px 0 5px;
+    text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
+  }
+  .guide-body ol, .guide-body ul { padding-left: 18px; }
+  .guide-body li { margin-bottom: 5px; }
+  .guide-body b { color: var(--text); }
+
+  .footer {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+    padding: 10px 4px 0;
+    font-size: 0.68rem; color: var(--muted);
+  }
+  .footer-links { display: flex; gap: 14px; }
+  .footer-links a { color: var(--muted); text-decoration: none; transition: var(--tr); }
+  .footer-links a:hover { color: var(--text); }
+  a { color: var(--accent); }
+
+  /* ===== v1.8 ===== */
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sticky-summary {
+    position: sticky; top: 8px; z-index: 15;
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 12px; margin-bottom: 12px; border-radius: 14px;
+    font-size: 0.78rem; font-weight: 600;
+    background-color: var(--surface);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow);
+  }
+  .sticky-summary .sdot { width: 9px; height: 9px; border-radius: 50%; background-color: var(--muted); flex: none; }
+  .sticky-summary.good .sdot { background-color: var(--good); }
+  .sticky-summary.bad .sdot { background-color: var(--bad); }
+  .sticky-summary.warn .sdot { background-color: var(--warn); }
+  .sticky-summary.over .sdot { background-color: #8e6cc0; }
+  .sticky-summary .smeta { margin-left: auto; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pulse { animation: pulse 0.35s ease; }
+  @keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
+
+  .corridor-text { font-size: 0.78rem; color: var(--text-2); margin-bottom: 7px; }
+  .corridor-text b { color: var(--text); }
+  .cbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; position: relative; border: 1px solid var(--line-soft); }
+  .cbar i { display: block; height: 100%; }
+  .seg-gap { background-color: rgba(192,82,76,0.8); }
+  .seg-good { background-color: rgba(63,155,99,0.85); }
+  .seg-hard { background-color: rgba(200,150,40,0.85); }
+  .seg-over { background-color: rgba(142,108,192,0.8); }
+  .cmark { position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background-color: var(--text); transform: translateX(-50%); box-shadow: 0 0 0 1px var(--surface-solid); }
+  .ccap { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.62rem; color: var(--muted); margin-top: 5px; }
+  .clegend { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .clegend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; vertical-align: middle; }
+
+  .field.invalid { border-color: var(--bad); }
+  .field.invalid .input-row input { border-color: var(--bad); }
+  .field-err { font-size: 0.66rem; color: var(--bad); margin-top: 6px; }
+  .field-err:empty { display: none; }
+
+  .sb-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 5px; font-weight: 600; }
+  .sb-switch { display: flex; width: 100%; margin-bottom: 12px; }
+  .sb-switch button { flex: 1; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; z-index: 60;
+    transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    padding: 10px 16px; border-radius: 12px; font-size: 0.78rem; font-weight: 600;
+    color: var(--text); background-color: var(--surface);
+    backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%);
+    border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    transition: opacity 0.25s ease, transform 0.25s ease, var(--tr);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (pointer: coarse) {
+    .step-btn { width: 44px; height: 44px; }
+    .help-btn { min-width: 32px; min-height: 32px; }
+    .presets button, .btn-auto, .tools button, .tool-buttons button, .tool-tabs button, .theme-switch button { min-height: 44px; }
+  }
+
+  /* ===== v1.9 ===== */
+  [hidden] { display: none !important; }
+
+  /* Тема «Солнце»: максимальный контраст, без прозрачности, крупнее шрифты */
+  html[data-theme="sun"] {
+    color-scheme: light;
+    font-size: 112.5%;
+    --bg: #ffffff; --surface: #ffffff; --surface-solid: #ffffff;
+    --surface-2: #f3f3f3; --surface-3: #e4e4e4; --input-bg: #ffffff;
+    --text: #000000; --text-2: #111111; --muted: #333333;
+    --line: #000000; --line-soft: #555555;
+    --accent: #0040c0; --accent-soft: rgba(0,64,192,0.14);
+    --good: #0a5a28; --good-bg: #e2f5e9; --good-line: #0a5a28;
+    --bad: #a00e08; --bad-bg: #fde9e8; --bad-line: #a00e08;
+    --warn: #6a4600; --warn-bg: #fff3d6; --warn-line: #6a4600;
+    --shadow: 0 1px 2px rgba(0,0,0,0.25), 0 4px 10px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.9);
+    --glass-shadow: 0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.9);
+    --sidebar-bg: #ffffff; --sidebar-line: #000000;
+    --overlay: rgba(0,0,0,0.6); --glass-border: #000000; --glow-opacity: 0;
+  }
+  html[data-theme="sun"] * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  html[data-theme="sun"] .field label, html[data-theme="sun"] .info-row .val, html[data-theme="sun"] .verdict { font-weight: 700; }
+
+  .sb-switch { flex-wrap: wrap; border-radius: 16px; }
+  .sb-switch button { flex: 1 1 40%; }
+  @media (max-width: 420px) {
+    .mobile-bar .version { display: none; }
+    .theme-switch button { padding: 5px 7px; }
+  }
+
+  .btn-auto.solve { grid-column: 1 / -1; background-color: var(--accent-soft); color: var(--accent); }
+  .tools button:disabled { opacity: 0.4; pointer-events: none; }
+  .hist-strip { margin: 8px 0 0; }
+  .hist-strip button { font-size: 0.64rem; }
+  .hist-strip button.active { background-color: var(--text); color: var(--surface-solid); }
+
+  .save-extra { display: grid; gap: 8px; margin-bottom: 10px; }
+  .save-extra input, .save-extra textarea, .saved-edit input, .saved-edit textarea {
+    padding: 9px 10px; font-size: 0.82rem; font-family: inherit;
+    background-color: var(--input-bg); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); outline: none; width: 100%; resize: vertical;
+  }
+  .saved-item { align-items: flex-start; }
+  .saved-main { display: flex; gap: 10px; align-items: flex-start; min-width: 0; flex: 1; }
+  .saved-item .actions { flex-direction: column; }
+  .saved-thumb { width: 84px; height: 48px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); flex: none; }
+  .saved-photo { display: block; margin-top: 6px; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line-soft); }
+  .saved-date { font-size: 0.64rem; color: var(--muted); }
+  .saved-note { margin-top: 4px; font-size: 0.72rem; color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
+  .saved-edit { display: grid; gap: 8px; width: 100%; }
+
+  /* Мини-ИИ помощник */
+  .fab {
+    position: fixed; right: 16px; bottom: 16px; z-index: 20;
+    width: 52px; height: 52px; border-radius: 50%;
+    border: 1px solid var(--glass-border); background-color: var(--surface);
+    backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%);
+    color: var(--accent); font-size: 1.25rem; font-weight: 700; cursor: pointer;
+    box-shadow: var(--glass-shadow); display: grid; place-items: center;
+    transition: var(--tr), transform 0.15s;
+  }
+  .fab:active { transform: scale(0.94); }
+  .assistant {
+    position: fixed; right: 16px; bottom: 78px; z-index: 50;
+    width: min(380px, calc(100vw - 24px)); height: min(520px, calc(100vh - 110px));
+    display: flex; flex-direction: column; overflow: hidden; border-radius: 20px;
+    background-color: var(--sidebar-bg);
+    backdrop-filter: blur(28px) saturate(190%); -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    opacity: 0; visibility: hidden; transform: translateY(12px) scale(0.98);
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s, var(--tr);
+  }
+  .assistant.open { opacity: 1; visibility: visible; transform: none; }
+  .as-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--sidebar-line); }
+  .as-head b { font-size: 0.86rem; }
+  .as-head small { display: block; font-size: 0.62rem; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+  .as-close { border: none; background-color: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 0.78rem; line-height: 1.5; color: var(--text-2); }
+  .msg p + p { margin-top: 6px; }
+  .msg.bot { align-self: flex-start; background-color: var(--surface-2); border: 1px solid var(--line-soft); }
+  .msg.user { align-self: flex-end; background-color: var(--accent); color: #fff; }
+  .msg.typing { opacity: 0.6; }
+  .chat-chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 12px 8px; }
+  .chat-chips button {
+    flex: none; padding: 6px 10px; font-size: 0.66rem; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--glass-border); border-radius: 999px;
+    background-color: var(--surface-3); color: var(--text-2);
+  }
+  .chat-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--sidebar-line); }
+  .chat-form input {
+    flex: 1; min-width: 0; padding: 9px 11px; font-size: 0.82rem;
+    background-color: var(--input-bg); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); outline: none;
+  }
+  .chat-form button {
+    padding: 9px 14px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    background-color: var(--text); color: var(--surface-solid); border: none; border-radius: 10px;
+  }
+
+  /* Онбординг */
+  .onb { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px;
+    background-color: var(--overlay); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .onb-card {
+    width: min(360px, 100%); padding: 20px; border-radius: 20px;
+    background-color: var(--surface-solid); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    animation: rise 0.25s ease-out;
+  }
+  .onb-card h3 { font-size: 1.05rem; margin-bottom: 8px; }
+  .onb-card p { font-size: 0.84rem; color: var(--text-2); line-height: 1.55; }
+  .onb-dots { display: flex; gap: 6px; margin: 14px 0; }
+  .onb-dots i { width: 7px; height: 7px; border-radius: 50%; background-color: var(--line-soft); }
+  .onb-dots i.on { background-color: var(--accent); }
+  .onb-actions { display: flex; gap: 8px; justify-content: space-between; }
+  .onb-actions button { padding: 9px 14px; font-size: 0.78rem; font-weight: 600; border-radius: 10px; cursor: pointer; border: 1px solid var(--glass-border); background-color: var(--surface-3); color: var(--text); }
+  .onb-actions button.primary { background-color: var(--text); color: var(--surface-solid); border-color: transparent; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="brand">
+        <div class="logo">JC</div>
+        <div>
+          <h1>JumpCalc</h1>
+          <div class="sub">MTB Dirt Jump</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-group-title">Работа</div>
+    <button class="nav-item active" data-page="calc" onclick="openPage('calc')">
+      <span class="nav-icon">◉</span> Расчёт
+    </button>
+    <button class="nav-item" data-page="saved" onclick="openPage('saved')">
+      <span class="nav-icon">▤</span> Сохранённые
+    </button>
+    <button class="nav-item" data-page="tools" onclick="openPage('tools')">
+      <span class="nav-icon">⚙</span> Инструменты
+    </button>
+
+    <div class="nav-group-title">Помощь</div>
+    <button class="nav-item" data-page="guide" onclick="openPage('guide')">
+      <span class="nav-icon">?</span> Инструкция
+    </button>
+    <button class="nav-item" onclick="openAssistant()"><span class="nav-icon">✦</span> Мини-ИИ помощник</button>
+    <button class="nav-item" data-page="contacts" onclick="openPage('contacts')">
+      <span class="nav-icon">✉</span> Контакты
+    </button>
+
+    <div class="sidebar-bottom">
+      <div class="sb-label">Тема</div>
+      <div class="theme-switch sb-switch">
+        <button data-theme-btn="system" onclick="setTheme('system')">Система</button>
+        <button data-theme-btn="light" onclick="setTheme('light')">Светлая</button>
+        <button data-theme-btn="dark" onclick="setTheme('dark')">Тёмная</button>
+        <button data-theme-btn="sun" onclick="setTheme('sun')">☀ Солнце</button>
+      </div>
+      <div class="sb-label">Единицы</div>
+      <div class="theme-switch sb-switch" id="unitsSwitch">
+        <button data-units-btn="metric" class="active" onclick="setUnits('metric')">м · км/ч</button>
+        <button data-units-btn="imperial" onclick="setUnits('imperial')">фт · mph</button>
+      </div>
+      <button class="nav-item" id="installBtn" hidden onclick="installApp()"><span class="nav-icon">⤓</span> Установить приложение</button>
+      <button class="nav-item" onclick="showOnboarding(true)"><span class="nav-icon">i</span> Показать обучение</button>
+      <div style="margin-top:8px">JumpCalc v1.9<br>
+      MTB Dirt Jump Calculator</div>
+    </div>
+  </aside>
+
+  <div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+
+  <main class="content">
+    <div class="mobile-bar">
+      <button class="mobile-menu-btn" onclick="openSidebar()" aria-label="Открыть меню">☰</button>
+      <div class="theme-switch" id="themeSwitch">
+        <button data-theme-btn="system" class="active" onclick="setTheme('system')">Система</button>
+        <button data-theme-btn="light" onclick="setTheme('light')">Светлая</button>
+        <button data-theme-btn="dark" onclick="setTheme('dark')">Тёмная</button>
+        <button data-theme-btn="sun" onclick="setTheme('sun')" aria-label="Режим на солнце">☀</button>
+      </div>
+      <div class="version">v1.9</div>
+    </div>
+
+    <div class="content-inner">
+      <section class="page active" id="page-calc">
+        <div class="sticky-summary info" id="stickySummary" role="status"><span class="sdot"></span><span>Считаю…</span></div>
+        <div class="card">
+          <h2>Размеры фигуры</h2>
+          <div class="presets">
+            <button id="preset-small" onclick="preset('small')">Малый</button>
+            <button id="preset-medium" onclick="preset('medium')">Средний</button>
+            <button id="preset-big" onclick="preset('big')">Большой</button>
+            <button id="preset-pro" onclick="preset('pro')">Pro</button>
+          </div>
+
+          <div class="fields-grid">
+            <div class="field">
+              <div class="field-head"><label>Высота вылета H1, <span class="u-len">м</span></label><button class="help-btn" onclick="toggleHelp('h-height')">?</button></div>
+              <div class="input-row">
+                <button class="step-btn" onclick="step('height',-0.1)">−</button>
+                <input type="number" id="height" value="1.5" step="0.1" inputmode="decimal" oninput="onManual('height')">
+                <button class="step-btn" onclick="step('height',0.1)">+</button>
+              </div>
+              <div class="help-box" id="h-height">От земли до верхнего края вылета. Пояс ~1 м, грудь ~1.5 м.</div>
+            </div>
+
+            <div class="field">
+              <div class="field-head"><label>Высота приземления H2, <span class="u-len">м</span></label><button class="help-btn" onclick="toggleHelp('h-land2')">?</button></div>
+              <div class="input-row">
+                <button class="step-btn" onclick="step('landHeight',-0.1)">−</button>
+                <input type="number" id="landHeight" value="1.5" step="0.1" inputmode="decimal" oninput="onManual('landHeight')">
+                <button class="step-btn" onclick="step('landHeight',0.1)">+</button>
+              </div>
+              <div class="help-box" id="h-land2">Высота начала приземления. Равна H1 — плоская фигура. Больше — выше вылета, меньше — ниже.</div>
+            </div>
+
+            <div class="field">
+              <div class="field-head"><label>Угол вылета, °</label><button class="help-btn" onclick="toggleHelp('h-angle')">?</button></div>
+              <div class="input-row">
+                <button class="step-btn" onclick="step('angle',-1)">−</button>
+                <input type="number" id="angle" value="25" step="1" min="5" max="75" inputmode="decimal" oninput="onManual('angle')">
+                <button class="step-btn" onclick="step('angle',1)">+</button>
+              </div>
+              <div class="help-box" id="h-angle">Приложи телефон вдоль склона вылета и открой «Уровень». Допустимо 5–75°.</div>
+            </div>
+
+            <div class="field">
+              <div class="field-head"><label>Длина разрыва, <span class="u-len">м</span></label><button class="help-btn" onclick="toggleHelp('h-gap')">?</button></div>
+              <div class="input-row">
+                <button class="step-btn" onclick="step('gap',-0.5)">−</button>
+                <input type="number" id="gap" value="5.5" step="0.5" inputmode="decimal" oninput="onManual('gap')">
+                <button class="step-btn" onclick="step('gap',0.5)">+</button>
+              </div>
+              <div class="help-box" id="h-gap">Расстояние по верху от края вылета до начала приземления.</div>
+            </div>
+
+            <div class="field">
+              <div class="field-head"><label>Длина приземления, <span class="u-len">м</span></label><button class="help-btn" onclick="toggleHelp('h-land')">?</button></div>
+              <div class="input-row">
+                <button class="step-btn" onclick="step('land',-0.5)">−</button>
+                <input type="number" id="land" value="4.0" step="0.5" inputmode="decimal" oninput="onManual('land')">
+                <button class="step-btn" onclick="step('land',0.5)">+</button>
+              </div>
+              <div class="help-box" id="h-land">Горизонтальная длина горки приземления. Чем длиннее — тем мягче.</div>
+            </div>
+
+            <div class="field">
+              <div class="field-head"><label>Ширина фигуры, <span class="u-len">м</span></label><button class="help-btn" onclick="toggleHelp('h-width')">?</button></div>
+              <div class="input-row">
+                <button class="step-btn" onclick="step('width',-0.1)">−</button>
+                <input type="number" id="width" value="1.5" step="0.1" inputmode="decimal" oninput="onManual('width')">
+                <button class="step-btn" onclick="step('width',0.1)">+</button>
+              </div>
+              <div class="help-box" id="h-width">Ширина по верху. Обычно 1.2–2 м.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Полёт</h2>
+          <div class="field">
+            <div class="field-head"><label>Скорость, <span class="u-spd">км/ч</span></label><button class="help-btn" onclick="toggleHelp('h-speed')">?</button></div>
+            <div class="input-row">
+              <button class="step-btn" onclick="step('speed',-1)">−</button>
+              <input type="number" id="speed" value="33" step="1" inputmode="decimal" oninput="onManual('speed')">
+              <button class="step-btn" onclick="step('speed',1)">+</button>
+            </div>
+            <div class="help-box" id="h-speed">Спидометр на телефоне (GPS). 25–30 медленно, 35–40 средне, 45+ быстро.</div>
+          </div>
+
+          <div class="actions">
+            <button class="btn-auto" onclick="autoSpeed()">Подобрать скорость</button>
+            <button class="btn-auto" onclick="autoLandLen()">Подобрать длину приземления</button>
+            <button class="btn-auto solve" onclick="autoSolve()">Обратная задача: подобрать угол и приземление</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Фигура</h2>
+          <canvas id="canvas"></canvas>
+
+          <div class="tools">
+            <button id="editToggle" class="edit-toggle" onclick="toggleEditMode()">Тянуть точки: ВЫКЛ</button>
+            <span class="zoom-level" id="zoom-level">100%</span>
+            <button onclick="zoomBy(0.8)" title="Отдалить">−</button>
+            <button onclick="zoomBy(1.25)" title="Приблизить">+</button>
+            <button onclick="resetView()" title="Сбросить">Сброс</button>
+          </div>
+
+          <div class="tools" style="justify-content:flex-start">
+            <button id="undoBtn" onclick="undo()" aria-label="Отменить изменение" disabled>↶</button>
+            <button id="redoBtn" onclick="redo()" aria-label="Повторить изменение" disabled>↷</button>
+            <button id="cmpBtn" onclick="toggleCompare()">Зафиксировать как А</button>
+            <button onclick="shareLink()">Поделиться ссылкой</button>
+            <button onclick="savePng()">Сохранить PNG</button>
+          </div>
+          <div class="tool-tabs hist-strip" id="hist-strip" aria-label="История изменений"></div>
+
+          <div class="legend">
+            <span><span class="dot" style="background:#c0524c"></span>1 — вылет</span>
+            <span><span class="dot" style="background:#d0d0d6"></span>Разрыв</span>
+            <span><span class="dot" style="background:#3f9b63"></span>2 — приземление</span>
+            <span><span class="dot" style="background:#4c7fb0"></span>Полёт</span>
+            <span><span class="dot" style="background:#b88f3a"></span>Падение</span>
+          </div>
+
+          <div class="section-title">Результат</div>
+          <div id="verdict" aria-live="polite"></div>
+          <div id="speed-corridor"></div>
+          <div id="spread-box"></div>
+          <div class="main-flight" id="main-flight"></div>
+
+          <div id="compare-box"></div>
+          <div class="section-title">Параметры фигуры</div>
+          <div class="info-list" id="params-list"></div>
+          <div class="section-title">Стройка и смета</div>
+          <div class="info-list" id="build-list"></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-saved">
+        <div class="card">
+          <h2>Сохранённые фигуры</h2>
+          <div class="save-row">
+            <input type="text" id="saveName" placeholder="Название фигуры" maxlength="40">
+            <button onclick="saveCurrent()">Сохранить</button>
+          </div>
+          <div class="save-extra">
+            <input type="text" id="savePlace" placeholder="Место (необязательно)" maxlength="60" aria-label="Место">
+            <textarea id="saveNote" placeholder="Заметка: что поправить, как вёл себя грунт…" maxlength="400" rows="2" aria-label="Заметка"></textarea>
+            <div class="tools" style="justify-content:flex-start;margin-top:0">
+              <button type="button" onclick="document.getElementById('notePhotoInput').click()">Прикрепить фото</button>
+              <span id="notePhotoState" class="tool-note" style="margin:0">Фото не выбрано</span>
+              <button type="button" id="notePhotoClear" hidden onclick="clearNotePhoto()">Убрать</button>
+            </div>
+            <input type="file" id="notePhotoInput" accept="image/*" hidden onchange="pickNotePhoto(event)">
+            <input type="file" id="editPhotoInput" accept="image/*" hidden onchange="pickEditPhoto(event)">
+          </div>
+          <div class="saved-list" id="savedList"></div>
+          <div class="tool-buttons" style="margin-top:12px">
+            <button onclick="exportSaved()">Экспорт в JSON</button>
+            <button onclick="document.getElementById('backupInput').click()">Импорт из JSON</button>
+          </div>
+          <input type="file" id="backupInput" accept="application/json,.json" hidden onchange="importSaved(event)">
+        </div>
+      </section>
+
+      <section class="page" id="page-tools">
+        <div class="card">
+          <h2>Инструменты стройки</h2>
+          <div class="tool-tabs">
+            <button id="tab-level" class="active" onclick="showTool('level')">Угломер</button>
+            <button id="tab-steps" onclick="showTool('steps')">Шагомер</button>
+            <button id="tab-gps" onclick="showTool('gps')">GPS-скорость</button>
+            <button id="tab-photo" onclick="showTool('photo')">Проверка фото фигуры</button>
+          </div>
+
+          <div class="tool-panel open" id="panel-level">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+              <div id="levelAngle" style="font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent);">—°</div>
+              <div id="levelStatus" style="font-size:0.68rem;color:var(--muted);line-height:1.4;text-align:right;">
+                Включи, положи телефон вдоль склона вылета.
+              </div>
+            </div>
+            <div class="tool-buttons">
+              <button id="levelToggle" onclick="toggleLevel()">Включить угломер</button>
+              <button onclick="applyLevelAngle()">Вставить угол</button>
+            </div>
+            <div class="tool-note">Берёт угол с датчика наклона телефона и подставляет в «Угол вылета».</div>
+          </div>
+
+          <div class="tool-panel" id="panel-steps">
+            <div class="tool-row">
+              <div class="tool-field">
+                <label>Шагов</label>
+                <input type="number" id="stepsCount" value="8" step="1" min="0" oninput="calcSteps()">
+              </div>
+              <div class="tool-field">
+                <label>Длина шага, м</label>
+                <input type="number" id="stepLen" value="0.75" step="0.05" min="0.3" oninput="calcSteps()">
+              </div>
+            </div>
+            <div class="tool-result" id="stepsResult">6.0 м</div>
+            <div class="tool-buttons">
+              <button onclick="applyStepsTo('gap')">В разрыв</button>
+              <button onclick="applyStepsTo('land')">В приземление</button>
+            </div>
+            <div class="tool-note">Средний шаг взрослого 0.7–0.8 м.</div>
+          </div>
+
+          <div class="tool-panel" id="panel-gps">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+              <div id="gpsSpeed" style="font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent);">— км/ч</div>
+              <div id="gpsStatus" style="font-size:0.68rem;color:var(--muted);line-height:1.4;text-align:right;">
+                Включи, чтобы ловить скорость по GPS.
+              </div>
+            </div>
+            <div class="tool-buttons">
+              <button id="gpsToggle" onclick="toggleGps()">Включить GPS</button>
+              <button onclick="applyGpsSpeed()">Вставить скорость</button>
+            </div>
+            <div class="tool-note">Работает, если браузер разрешит геолокацию.</div>
+          </div>
+
+          <div class="tool-panel" id="panel-photo">
+            <div class="photo-instructions">
+              <b>Как снимать фигуру (до 4 фото):</b><br>
+              • Сбоку, перпендикулярно плоскости фигуры.<br>
+              • В кадре: вылет, разрыв, приземление и полоса земли.<br>
+              • Телефон на уровне стола, без сильного наклона.<br>
+              • Без контрового света, тени от кустов и людей перед фигурой.
+            </div>
+            <div class="photo-controls">
+              <label for="photoInput">Добавить фото</label>
+              <button onclick="clearPhotos()">Очистить все</button>
+            </div>
+            <input type="file" id="photoInput" accept="image/*" multiple onchange="handlePhotos(event)">
+            <div class="photo-grid" id="photoGrid"></div>
+            <div class="photo-advice" id="photoAdvice">
+              <p style="color:var(--muted);font-size:0.72rem;">
+                Добавь 1–4 фото сбоку — оценим примерный угол вылета, зелень, камни и дадим советы.
+              </p>
+            </div>
+            <div class="photo-warning">
+              Оценка по фото приблизительная. Для точного угла используй угломер; проверяй рулеткой и на глаз.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-guide">
+        <div class="card">
+          <button class="guide-toggle" onclick="toggleGuide()">
+            <span>Инструкция и советы по стройке</span>
+            <span id="guideArrow">▾</span>
+          </button>
+          <div class="guide-body" id="guideBody">
+            <div class="guide-body-inner">
+              <h3>Как пользоваться калькулятором</h3>
+              <ol>
+                <li>Выбери пресет или введи размеры фигуры: H1, H2, угол, разрыв, длину приземления и ширину.</li>
+                <li>Укажи скорость. Если не знаешь — «Подобрать скорость».</li>
+                <li>«Подобрать длину приземления» подстроит длину под мягкий вход.</li>
+                <li>Смотри результат: попадание / недолёт / перелёт / жёстко.</li>
+                <li>Точки 1 и 2 тянутся только при «Тянуть точки: ВКЛ».</li>
+                <li>«Сброс» возвращает эталон и масштаб.</li>
+              </ol>
+
+              <h3>Замеры на месте</h3>
+              <ul>
+                <li><b>Угол вылета</b> — угломером, потом «Вставить угол».</li>
+                <li><b>Высота вылета</b> — рулетка от земли до края. Пояс ~1 м, грудь ~1.5 м.</li>
+                <li><b>Разрыв и приземление</b> — шагомером или рулеткой.</li>
+                <li><b>Скорость</b> — GPS-спидометр.</li>
+              </ul>
+
+              <h3>Как строить дёрт</h3>
+              <ul>
+                <li><b>Плавный вогнутый разгон</b>, а не прямой угол.</li>
+                <li><b>Стол и приземление</b> шире, чем кажется.</li>
+                <li><b>Длина приземления</b> важнее крутизны.</li>
+                <li><b>Грунт:</b> слоями по 15–20 см с трамбовкой.</li>
+                <li><b>Дренаж:</b> щебень/песок в основании.</li>
+                <li><b>Разгонка</b> длиннее, чем кажется.</li>
+                <li><b>Проверяй по чуть-чуть</b>, не начинай с большого.</li>
+                <li><b>Безопасность:</b> шлем, чистое приземление, проверка после дождя.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-contacts">
+        <div class="card">
+          <h2>Контакты</h2>
+          <div class="info-list">
+            <div class="info-row">
+              <div class="name">Steam-профиль</div>
+              <div class="val"><a href="https://steamcommunity.com/profiles/76561198708300487/" target="_blank" rel="noopener">Открыть</a></div>
+            </div>
+            <div class="info-row">
+              <div class="name">Группа JumpCalc</div>
+              <div class="val"><a href="https://steamcommunity.com/groups/JumpCalc" target="_blank" rel="noopener">Открыть</a></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<button class="fab" id="fab" onclick="toggleAssistant()" aria-label="Мини-ИИ помощник" title="Мини-ИИ помощник">✦</button>
+<section class="assistant" id="assistant" aria-hidden="true" aria-label="Мини-ИИ помощник">
+  <div class="as-head">
+    <div><b>✦ Мини-ИИ помощник</b><small>Отвечает офлайн по встроенной базе советов. Это ориентиры, а не замена опыта: проверяй на месте.</small></div>
+    <button class="as-close" onclick="closeAssistant()" aria-label="Закрыть">✕</button>
+  </div>
+  <div class="chat-log" id="chatLog" aria-live="polite"></div>
+  <div class="chat-chips" id="chatChips"></div>
+  <div class="chat-form">
+    <input type="text" id="chatInput" placeholder="Спроси про стройку или расчёт…" maxlength="200" aria-label="Вопрос помощнику">
+    <button onclick="sendChat()">Спросить</button>
+  </div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const g = 9.81;
+const ANGLE_MIN = 5, ANGLE_MAX = 75;
+const IMPACT_LIMIT = 30;
+const WHEELBARROW_M3 = 0.08;
+const STORAGE_KEY = 'jumpcalc_saved_v1';
+const THEME_KEY = 'jumpcalc_theme_v1';
+const THEME_ANIM_MS = 280;
+
+const DEFAULTS = {
+  height: 1.5,
+  landHeight: 1.5,
+  angle: 25,
+  gap: 5.5,
+  land: 4.0,
+  speed: 33,
+  width: 1.5
+};
+
+let view = { zoom: 1, panX: 0, panY: 0 };
+let editMode = false;
+
+/* ---------- THEME ---------- */
+
+/* Палитры холста в формате [r, g, b, a] — чтобы плавно интерполировать при смене темы */
+const CANVAS_PALETTES = {
+  sun: {
+    bg:         [255, 255, 255, 1],
+    grid:       [0, 0, 0, 0.18],
+    ground:     [233, 233, 233, 1],
+    groundLine: [0, 0, 0, 1],
+    tableFill:  [215, 215, 215, 1],
+    tableLine:  [0, 0, 0, 1],
+    labelBg:    [255, 255, 255, 0.95],
+    labelText:  [0, 0, 0, 1]
+  },
+  light: {
+    bg:         [251, 251, 253, 1],
+    grid:       [0, 0, 0, 0.05],
+    ground:     [236, 236, 240, 1],
+    groundLine: [199, 199, 204, 1],
+    tableFill:  [232, 232, 237, 1],
+    tableLine:  [58, 58, 60, 1],
+    labelBg:    [255, 255, 255, 0.86],
+    labelText:  [58, 58, 60, 1]
+  },
+  dark: {
+    bg:         [8, 8, 10, 1],
+    grid:       [255, 255, 255, 0.035],
+    ground:     [12, 12, 15, 1],
+    groundLine: [34, 34, 39, 1],
+    tableFill:  [23, 23, 27, 1],
+    tableLine:  [208, 208, 214, 1],
+    labelBg:    [8, 8, 10, 0.82],
+    labelText:  [216, 216, 224, 1]
+  }
+};
+
+function clonePalette(p) {
+  const o = {};
+  for (const k in p) o[k] = p[k].slice();
+  return o;
+}
+
+function rgba(c) {
+  return `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${c[3].toFixed(3)})`;
+}
+
+let canvasPal = clonePalette(CANVAS_PALETTES.light);
+let themeAnimId = null;
+
+function resolveTheme(theme) {
+  if (theme === 'system') {
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  return theme === 'dark' ? 'dark' : (theme === 'sun' ? 'sun' : 'light');
+}
+
+function rerenderScene() {
+  if (lastSim && lastMeta) {
+    renderScene(lastSim, lastMeta.geom, lastMeta.landLen, lastMeta.h1, lastMeta.h2, lastMeta.angleDeg, lastMeta.gap);
+  }
+}
+
+/* Плавный пересчёт цветов холста синхронно с CSS-переходом (0.28s) */
+function animateCanvasTo(resolved, animate) {
+  if (themeAnimId) { cancelAnimationFrame(themeAnimId); themeAnimId = null; }
+
+  const target = CANVAS_PALETTES[resolved];
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!animate || reduce || !lastSim) {
+    canvasPal = clonePalette(target);
+    rerenderScene();
+    return;
+  }
+
+  const from = clonePalette(canvasPal);
+  const start = performance.now();
+
+  function frame(now) {
+    let t = Math.min(1, (now - start) / THEME_ANIM_MS);
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease-in-out
+    const next = {};
+    for (const k in target) {
+      next[k] = [0, 1, 2, 3].map(i => from[k][i] + (target[k][i] - from[k][i]) * e);
+    }
+    canvasPal = next;
+    rerenderScene();
+    if (t < 1) {
+      themeAnimId = requestAnimationFrame(frame);
+    } else {
+      themeAnimId = null;
+      canvasPal = clonePalette(target);
+      rerenderScene();
+    }
+  }
+  themeAnimId = requestAnimationFrame(frame);
+}
+
+function applyTheme(theme, animate) {
+  if (animate === undefined) animate = true;
+  const root = document.documentElement;
+  const resolved = resolveTheme(theme);
+  const prev = root.getAttribute('data-theme');
+
+  root.setAttribute('data-theme', resolved);
+  const tc = document.querySelector('meta[name=theme-color]');
+  if (tc) tc.content = { light: '#f5f5f7', dark: '#0a0a0c', sun: '#ffffff' }[resolved];
+
+  document.querySelectorAll('.theme-switch [data-theme-btn]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.themeBtn === theme);
+  });
+
+  try { localStorage.setItem(THEME_KEY, theme); } catch (err) {}
+
+  animateCanvasTo(resolved, animate && prev !== resolved);
+}
+
+function setTheme(theme) {
+  applyTheme(theme, true);
+}
+
+/* ---------- SIDEBAR / PAGES ---------- */
+function openPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  closeSidebar();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+
+/* ---------- SWIPE (шторка) ----------
+   Открытие: старт касания в зоне 48–105px от левого края (не конфликтует с системным «Назад»).
+   Закрытие: свайп влево, когда шторка открыта.
+   Шторка следует за пальцем; решение принимается по дистанции или скорости. */
+const SWIPE_ZONE_MIN = 48;
+const SWIPE_ZONE_MAX = 105;
+const sidebarEl = document.getElementById('sidebar');
+const overlayEl = document.getElementById('overlay');
+let sw = null;
+
+function isMobileLayout() {
+  return window.matchMedia('(max-width: 820px)').matches;
+}
+
+document.addEventListener('touchstart', (e) => {
+  if (!isMobileLayout() || e.touches.length !== 1) { sw = null; return; }
+  const t = e.touches[0];
+  const open = sidebarEl.classList.contains('open');
+
+  if (!open) {
+    if (t.clientX < SWIPE_ZONE_MIN || t.clientX > SWIPE_ZONE_MAX) { sw = null; return; }
+    if (editMode && e.target.closest && e.target.closest('#canvas')) { sw = null; return; }
+    sw = { mode: 'open', x0: t.clientX, y0: t.clientY, t0: performance.now(), locked: false, p: 0 };
+  } else {
+    sw = { mode: 'close', x0: t.clientX, y0: t.clientY, t0: performance.now(), locked: false, p: 1 };
+  }
+}, { passive: true });
+
+document.addEventListener('touchmove', (e) => {
+  if (!sw || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  const dx = t.clientX - sw.x0;
+  const dy = t.clientY - sw.y0;
+
+  if (!sw.locked) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    if (Math.abs(dy) > Math.abs(dx)) { sw = null; return; }          // вертикальный скролл
+    if (sw.mode === 'open' && dx < 0) { sw = null; return; }
+    if (sw.mode === 'close' && dx > 0) { sw = null; return; }
+    sw.locked = true;
+    sidebarEl.style.transition = 'none';
+    overlayEl.style.transition = 'none';
+    overlayEl.style.visibility = 'visible';
+  }
+
+  const w = sidebarEl.offsetWidth || 280;
+  let p = sw.mode === 'open' ? dx / w : 1 + dx / w;
+  p = Math.max(0, Math.min(1, p));
+  sw.p = p;
+  sidebarEl.style.transform = `translateX(${(p - 1) * 100}%)`;
+  overlayEl.style.opacity = p;
+
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+
+function finishSwipe(e) {
+  if (!sw) return;
+  const state = sw;
+  sw = null;
+  if (!state.locked) return;
+
+  const t = (e.changedTouches && e.changedTouches[0]) || null;
+  const dx = t ? t.clientX - state.x0 : 0;
+  const dt = Math.max(1, performance.now() - state.t0);
+  const vx = dx / dt; // px/ms
+
+  let shouldOpen;
+  if (state.mode === 'open') shouldOpen = state.p > 0.35 || vx > 0.5;
+  else shouldOpen = !(state.p < 0.65 || vx < -0.5);
+
+  // Возвращаем управление CSS-переходам, стартуя с текущей позиции пальца
+  sidebarEl.style.transition = '';
+  overlayEl.style.transition = '';
+  void sidebarEl.offsetWidth; // принудительный reflow
+  sidebarEl.style.transform = '';
+  overlayEl.style.opacity = '';
+  overlayEl.style.visibility = '';
+
+  if (shouldOpen) openSidebar(); else closeSidebar();
+}
+
+document.addEventListener('touchend', finishSwipe, { passive: true });
+document.addEventListener('touchcancel', finishSwipe, { passive: true });
+
+window.addEventListener('resize', () => {
+  if (!isMobileLayout()) closeSidebar();
+});
+
+/* ---------- UI ---------- */
+function toggleGuide() {
+  const body = document.getElementById('guideBody');
+  const arrow = document.getElementById('guideArrow');
+  const open = body.classList.toggle('open');
+  arrow.textContent = open ? '▴' : '▾';
+}
+
+function toggleHelp(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
+function toggleEditMode() {
+  editMode = !editMode;
+  const btn = document.getElementById('editToggle');
+  btn.textContent = editMode ? 'Тянуть точки: ВКЛ' : 'Тянуть точки: ВЫКЛ';
+  btn.classList.toggle('on', editMode);
+}
+
+function clearActivePresets() {
+  ['small','medium','big','pro'].forEach(k => {
+    const b = document.getElementById('preset-' + k);
+    if (b) b.classList.remove('active');
+  });
+}
+
+/* ===== МОДУЛЬ Units: единицы измерения ===== */
+const $ = (id) => document.getElementById(id);
+const UNITS_KEY = 'jumpcalc_units_v1';
+const Units = {
+  imperial: false, FT: 3.28084, MPH: 0.621371,
+  len() { return this.imperial ? 'фт' : 'м'; },
+  spd() { return this.imperial ? 'mph' : 'км/ч'; },
+  toLen(m) { return this.imperial ? m * this.FT : m; },
+  fromLen(v) { return this.imperial ? v / this.FT : v; },
+  toSpd(k) { return this.imperial ? k * this.MPH : k; },
+  fromSpd(v) { return this.imperial ? v / this.MPH : v; }
+};
+const LEN_IDS = ['height', 'landHeight', 'gap', 'land', 'width'];
+const PARAM_IDS = ['height', 'landHeight', 'angle', 'gap', 'land', 'speed', 'width'];
+/* Допустимые диапазоны в метрической системе (м, °, км/ч) */
+const RANGES = { height: [0.3, 5], landHeight: [0.3, 5], angle: [5, 75], gap: [0.5, 25], land: [0.5, 15], width: [0.3, 4], speed: [5, 100] };
+
+function fmtL(m, d) { return Units.toLen(m).toFixed(d === undefined ? 1 : d) + ' ' + Units.len(); }
+function fmtS(k) { return Math.round(Units.toSpd(k)) + ' ' + Units.spd(); }
+
+/* Все поля хранят значения в текущих единицах; getM/setM переводят в/из метрики */
+function getM(id) {
+  const v = parseFloat($(id).value);
+  if (isNaN(v)) return NaN;
+  if (id === 'angle') return v;
+  if (id === 'speed') return Units.fromSpd(v);
+  return Units.fromLen(v);
+}
+function setM(id, m) {
+  let v;
+  if (id === 'angle') v = Math.round(m);
+  else if (id === 'speed') v = Math.round(Units.toSpd(m));
+  else { v = Units.toLen(m); v = Units.imperial ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100; }
+  $(id).value = v;
+}
+
+function updateUnitLabels() {
+  document.querySelectorAll('.u-len').forEach(e => e.textContent = Units.len());
+  document.querySelectorAll('.u-spd').forEach(e => e.textContent = Units.spd());
+  document.querySelectorAll('[data-units-btn]').forEach(b => b.classList.toggle('active', (b.dataset.unitsBtn === 'imperial') === Units.imperial));
+  LEN_IDS.forEach(id => { $(id).step = Units.imperial ? 0.5 : (id === 'gap' || id === 'land' ? 0.5 : 0.1); });
+  initA11y();
+}
+
+function setUnits(mode) {
+  const p = getCurrentParams();
+  Units.imperial = mode === 'imperial';
+  try { localStorage.setItem(UNITS_KEY, mode); } catch (err) {}
+  updateUnitLabels();
+  PARAM_IDS.forEach(k => { if (!isNaN(p[k])) setM(k, p[k]); });
+  calc();
+}
+
+/* ===== UI helpers ===== */
+let toastTimer = null;
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function pulse(el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+function reduceMotion() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (err) {} }
+
+/* Доступность: подписи для полей и кнопок */
+function initA11y() {
+  document.querySelectorAll('.field').forEach(f => {
+    const lab = f.querySelector('label');
+    const inp = f.querySelector('input');
+    const name = lab ? lab.textContent.trim() : '';
+    if (inp) inp.setAttribute('aria-label', name);
+    const btns = f.querySelectorAll('.step-btn');
+    if (btns[0]) btns[0].setAttribute('aria-label', 'Уменьшить: ' + name);
+    if (btns[1]) btns[1].setAttribute('aria-label', 'Увеличить: ' + name);
+    const hb = f.querySelector('.help-btn');
+    if (hb) hb.setAttribute('aria-label', 'Подсказка: ' + name);
+  });
+  document.querySelectorAll('button[title]').forEach(b => b.setAttribute('aria-label', b.getAttribute('title')));
+  const sb = $('sidebar'); if (sb) sb.setAttribute('aria-label', 'Навигация');
+  const ov = $('overlay'); if (ov) ov.setAttribute('aria-hidden', 'true');
+}
+
+/* Мягкая подсветка значений вне диапазона */
+function validateAll() {
+  PARAM_IDS.forEach(id => {
+    const f = $(id).closest('.field');
+    if (!f) return;
+    let err = f.querySelector('.field-err');
+    if (!err) {
+      err = document.createElement('div');
+      err.className = 'field-err';
+      err.setAttribute('role', 'alert');
+      f.appendChild(err);
+    }
+    const m = getM(id);
+    const [lo, hi] = RANGES[id];
+    let msg = '';
+    if (isNaN(m)) msg = 'Введите число';
+    else if (m < lo - 1e-9 || m > hi + 1e-9) {
+      if (id === 'angle') msg = `Допустимо ${lo}–${hi}°`;
+      else if (id === 'speed') msg = `Ожидается ${Math.round(Units.toSpd(lo))}–${Math.round(Units.toSpd(hi))} ${Units.spd()}`;
+      else msg = `Ожидается ${Units.toLen(lo).toFixed(1)}–${Units.toLen(hi).toFixed(1)} ${Units.len()}`;
+    }
+    err.textContent = msg;
+    f.classList.toggle('invalid', !!msg);
+  });
+}
+
+function onManual(id) {
+  clearActivePresets();
+  calc();
+}
+
+function step(id, delta) {
+  clearActivePresets();
+  let v = parseFloat($(id).value);
+  if (isNaN(v)) v = 0;
+  let d = delta;
+  if (Units.imperial && LEN_IDS.includes(id)) d = Math.sign(delta) * Math.max(0.5, Math.round(Math.abs(delta) * Units.FT * 2) / 2);
+  v = Math.round((v + d) * 100) / 100;
+  if (id === 'angle') v = Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, v));
+  $(id).value = v;
+  calc();
+}
+
+function preset(type) {
+  clearActivePresets();
+  const b = $('preset-' + type);
+  if (b) b.classList.add('active');
+  const p = {
+    small:  { speed: 23, angle: 20, height: 1.0, landHeight: 1.0, gap: 3.5, land: 3.0, width: 1.2 },
+    medium: { speed: 33, angle: 25, height: 1.5, landHeight: 1.5, gap: 5.5, land: 4.0, width: 1.5 },
+    big:    { speed: 41, angle: 28, height: 2.0, landHeight: 2.0, gap: 8.0, land: 5.0, width: 1.8 },
+    pro:    { speed: 50, angle: 32, height: 2.5, landHeight: 2.5, gap: 11.0, land: 6.0, width: 2.0 }
+  }[type];
+  PARAM_IDS.forEach(k => setM(k, p[k]));
+  vibrate(10);
+  calc();
+}
+
+/* ---------- GEOM / PHYSICS ---------- */
+function getGeom(h1, h2, angleDeg, gap, landLen) {
+  const angle = angleDeg * Math.PI / 180;
+  const leftSlope = h1 / Math.tan(angle);
+  const dH = h2 - h1;
+  return { leftSlope, dH, p1x: leftSlope, p2x: leftSlope + gap, p2y: dH };
+}
+
+function landingRelY(u, dH, h1) {
+  const s = 3 * u * u - 2 * u * u * u;
+  return dH + (-h1 - dH) * s;
+}
+
+function simulate(v0, angleDeg, h1, h2, gap, landLen) {
+  const dH = h2 - h1;
+  const angle = angleDeg * Math.PI / 180;
+  const vx0 = v0 * Math.cos(angle);
+  const vy0 = v0 * Math.sin(angle);
+
+  const dt = 0.005;
+  const T_MAX = 10;
+  let x = 0, y = 0, vx = vx0, vy = vy0, t = 0;
+  let maxY = 0, maxX = 0;
+  const points = [{x, y}];
+
+  let landed = false;
+  let xLand = 0, yLand = 0, hitType = 'ground';
+  let landU = 0;
+  let vxAtLand = vx, vyAtLand = vy;
+
+  while (!landed && t < T_MAX) {
+    const prevX = x, prevY = y;
+    vy -= g * dt;
+    x += vx * dt;
+    y += vy * dt;
+    t += dt;
+    if (y > maxY) { maxY = y; maxX = x; }
+    points.push({x, y});
+
+    if (x >= 0 && x <= gap) {
+      const lineY = dH * (x / gap);
+      if (y <= lineY) {
+        landed = true;
+        const prevLineY = dH * (prevX / gap);
+        const d1 = prevY - prevLineY;
+        const d2 = y - lineY;
+        const k = Math.abs(d1 - d2) > 1e-9 ? d1 / (d1 - d2) : 0;
+        const kk = Math.max(0, Math.min(1, k));
+        xLand = prevX + (x - prevX) * kk;
+        yLand = dH * (xLand / gap);
+        hitType = 'gap';
+        vxAtLand = vx; vyAtLand = vy;
+        break;
+      }
+    }
+
+    if (x >= gap && x <= gap + landLen) {
+      const u = (x - gap) / landLen;
+      const landYc = landingRelY(u, dH, h1);
+      if (y <= landYc) {
+        landed = true;
+        const prevU = (prevX - gap) / landLen;
+        const prevLand = landingRelY(Math.max(0, prevU), dH, h1);
+        const d1 = prevY - prevLand;
+        const d2 = y - landYc;
+        const k = Math.abs(d1 - d2) > 1e-9 ? d1 / (d1 - d2) : 0;
+        const kk = Math.max(0, Math.min(1, k));
+        xLand = prevX + (x - prevX) * kk;
+        landU = Math.max(0, Math.min(1, (xLand - gap) / landLen));
+        yLand = landingRelY(landU, dH, h1);
+        hitType = 'landing';
+        vxAtLand = vx; vyAtLand = vy;
+        break;
+      }
+    }
+
+    if (y <= -h1) {
+      landed = true;
+      const k = prevY !== y ? (prevY + h1) / (prevY - y) : 0;
+      xLand = prevX + (x - prevX) * k;
+      yLand = -h1;
+      hitType = 'ground';
+      vxAtLand = vx; vyAtLand = vy;
+      break;
+    }
+  }
+
+  let slopeAngleDeg = 0;
+  if (hitType === 'landing') {
+    const dydx = (dH + h1) / landLen * 6 * landU * (1 - landU);
+    slopeAngleDeg = Math.atan(dydx) * 180 / Math.PI;
+  }
+
+  const vLand = Math.hypot(vxAtLand, vyAtLand);
+  const landAngleDeg = Math.atan2(-vyAtLand, vxAtLand) * 180 / Math.PI;
+  const impactAngle = Math.abs(Math.abs(landAngleDeg) - slopeAngleDeg);
+  const flightTime = t;
+
+  return { points, maxY, maxX, xLand, yLand, landU, hitType, vLand, landAngleDeg, slopeAngleDeg, impactAngle, flightTime, vxAtLand, vyAtLand };
+}
+
+function profileArea(pts) {
+  let area = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i].x - pts[i-1].x;
+    const yAvg = (pts[i].y + pts[i-1].y) / 2;
+    area += dx * yAvg;
+  }
+  return Math.abs(area);
+}
+
+/* ===== МОДУЛЬ Physics: пространство имён + коридор скоростей + тесты ===== */
+function speedScan(angleDeg, h1, h2, gap, landLen) {
+  /* Класс исхода для каждой скорости 5..100 км/ч (индекс i → скорость 5+i) */
+  const out = [];
+  for (let k = 5; k <= 100; k++) {
+    const sm = simulate(k / 3.6, angleDeg, h1, h2, gap, landLen);
+    if (sm.hitType === 'gap') out.push('gap');
+    else if (sm.hitType === 'landing') out.push(sm.impactAngle > IMPACT_LIMIT ? 'hard' : 'good');
+    else out.push('over');
+  }
+  return out;
+}
+const Physics = { g, simulate, landingRelY, getGeom, profileArea, speedScan };
+
+function runTests() {
+  const res = [];
+  const t = (name, fn) => { try { res.push([name, !!fn()]); } catch (e) { res.push([name + ' (' + e.message + ')', false]); } };
+  const near = (a, b, e) => Math.abs(a - b) <= e;
+  const P = Physics;
+  t('высота полёта ≈ v²·sin²a / 2g', () => near(P.simulate(10, 30, 1.5, 1.5, 60, 5).maxY, Math.pow(10 * Math.sin(Math.PI / 6), 2) / (2 * P.g), 0.05));
+  t('дальность на ровном ≈ v²·sin2a / g', () => near(P.simulate(10, 30, 1.5, 1.5, 60, 5).xLand, 100 * Math.sin(Math.PI / 3) / P.g, 0.1));
+  t('малая скорость → недолёт', () => P.simulate(3, 25, 1.5, 1.5, 5.5, 4).hitType === 'gap');
+  t('большая скорость → перелёт', () => P.simulate(30, 25, 1.5, 1.5, 5.5, 4).hitType === 'ground');
+  t('границы профиля приземления', () => near(P.landingRelY(0, 0, 1.5), 0, 1e-9) && near(P.landingRelY(1, 0, 1.5), -1.5, 1e-9));
+  t('коридор: недолёт всегда левее перелёта', () => { const c = P.speedScan(25, 1.5, 1.5, 5.5, 4); const fo = c.indexOf('over'); return fo === -1 || c.lastIndexOf('gap') < fo; });
+  t('единицы: перевод туда-обратно', () => { const old = Units.imperial; Units.imperial = true; const ok = near(Units.fromLen(Units.toLen(1.5)), 1.5, 1e-9) && near(Units.fromSpd(Units.toSpd(33)), 33, 1e-9); Units.imperial = old; return ok; });
+  const okN = res.filter(r => r[1]).length;
+  console.table(res.map(r => ({ тест: r[0], ok: r[1] })));
+  showToast('Тесты: ' + okN + '/' + res.length + (okN === res.length ? ' ✓' : ' — есть ошибки, см. консоль'));
+  return res;
+}
+window.JumpCalcTests = runTests;
+
+/* ===== MAIN CALC ===== */
+let compareA = null, compareSim = null, lastStatus = null, probeIdx = null;
+const numCache = {};
+
+function setSummary(status, text, meta) {
+  const sEl = $('stickySummary');
+  sEl.className = 'sticky-summary ' + status;
+  sEl.innerHTML = `<span class="sdot"></span><span>${text}</span><span class="smeta">${meta || ''}</span>`;
+}
+
+function tweenNumbers(root) {
+  root.querySelectorAll('.num').forEach(n => {
+    const k = n.dataset.k, to = +n.dataset.v, d = +n.dataset.d, from = numCache[k];
+    numCache[k] = to;
+    if (from === undefined || from === to || reduceMotion()) { n.textContent = to.toFixed(d); return; }
+    const t0 = performance.now();
+    (function f(now) {
+      const t = Math.min(1, (now - t0) / 250);
+      const e = 1 - Math.pow(1 - t, 3);
+      n.textContent = (from + (to - from) * e).toFixed(d);
+      if (t < 1) requestAnimationFrame(f);
+    })(t0);
+  });
+}
+
+function renderCorridor(scan, cur, box) {
+  const base = 5;
+  let lastUseful = -1;
+  scan.forEach((c, i) => { if (c === 'good' || c === 'hard') lastUseful = i; });
+  const maxK = Math.min(100, Math.max(50, base + lastUseful + 14, Math.ceil(cur) + 8));
+  const n = maxK - base + 1;
+  const segs = [];
+  for (let i = 0; i < n; i++) {
+    const c = scan[i], last = segs[segs.length - 1];
+    if (last && last.c === c) last.n++; else segs.push({ c, n: 1 });
+  }
+  const goods = [];
+  scan.forEach((c, i) => { if (c === 'good') goods.push(base + i); });
+  const txt = goods.length
+    ? `Безопасный коридор: <b>${fmtS(goods[0])} – ${fmtS(goods[goods.length - 1])}</b>`
+    : 'Мягкого приземления при этой геометрии нет — удлини приземление или измени угол.';
+  const pos = Math.max(0, Math.min(100, ((cur - base + 0.5) / n) * 100));
+  box.innerHTML = `<div class="section-title">Коридор скоростей</div>
+    <div class="corridor-text">${txt}</div>
+    <div class="cbar" role="img" aria-label="Шкала скоростей, текущая ${fmtS(cur)}">${segs.map(sg => `<i class="seg-${sg.c}" style="width:${sg.n / n * 100}%"></i>`).join('')}<span class="cmark" style="left:${pos}%"></span></div>
+    <div class="ccap"><span>${fmtS(base)}</span>
+      <span class="clegend"><span><i class="seg-gap"></i>недолёт</span><span><i class="seg-good"></i>мягко</span><span><i class="seg-hard"></i>жёстко</span><span><i class="seg-over"></i>перелёт</span></span>
+      <span>${fmtS(maxK)}</span></div>`;
+}
+
+function outcome(sm) {
+  if (sm.hitType === 'gap') return 'недолёт';
+  if (sm.hitType === 'landing') return sm.impactAngle > IMPACT_LIMIT ? 'жёстко' : 'в цель';
+  return 'перелёт';
+}
+
+function calc() {
+  validateAll();
+  const v0kmh = getM('speed'), angleDegRaw = getM('angle'), h1 = getM('height'), h2 = getM('landHeight');
+  const gap = getM('gap'), landLen = getM('land'), width = getM('width');
+
+  const verdictEl = $('verdict'), mainFlight = $('main-flight'), paramsList = $('params-list');
+  const buildList = $('build-list'), corr = $('speed-corridor'), cmp = $('compare-box'), spr = $('spread-box');
+
+  const clearAll = (msg) => {
+    verdictEl.innerHTML = `<div class="verdict info">${msg}</div>`;
+    mainFlight.innerHTML = ''; paramsList.innerHTML = ''; buildList.innerHTML = ''; corr.innerHTML = ''; cmp.innerHTML = ''; spr.innerHTML = '';
+    setSummary('info', msg, '');
+  };
+
+  if ([v0kmh, angleDegRaw, h1, h2, gap, landLen, width].some(v => isNaN(v))) { clearAll('Введи число во все поля.'); return; }
+
+  const angleDeg = Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, angleDegRaw));
+  const v0 = v0kmh / 3.6;
+  if (v0 <= 0 || h1 <= 0 || h2 <= 0 || gap <= 0 || landLen <= 0 || width <= 0) { clearAll('Все значения должны быть больше нуля.'); return; }
+
+  const sim = simulate(v0, angleDeg, h1, h2, gap, landLen);
+  sim.v0 = v0;
+  const geom = getGeom(h1, h2, angleDeg, gap, landLen);
+  const dH = geom.dH;
+  compareSim = compareA ? simulate(compareA.speed / 3.6, compareA.angle, compareA.h1, compareA.h2, compareA.gap, compareA.land) : null;
+
+  const rad = h1 / Math.max(0.01, 1 - Math.cos(angleDeg * Math.PI / 180));
+  const sharpRamp = rad < 2.8;
+
+  const rampPts = [];
+  const nPow = Math.max(1.5, Math.min(4, Math.tan(angleDeg * Math.PI / 180) * geom.leftSlope / h1));
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    rampPts.push({ x: geom.leftSlope * u, y: h1 * Math.pow(u, nPow) });
+  }
+  const rampArea = profileArea(rampPts);
+  const gapArea = gap * (h1 + h2) / 2;
+  const landPts = [];
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    landPts.push({ x: landLen * u, y: landingRelY(u, dH, h1) + h1 });
+  }
+  const landArea = profileArea(landPts);
+  const volume = (rampArea + gapArea + landArea) * width;
+  const wheelbarrows = Math.ceil(volume / WHEELBARROW_M3);
+
+  const pct = Math.round(sim.landU * 100);
+  const distFromStart = Math.max(0, sim.xLand - gap);
+  const imp = sim.impactAngle.toFixed(0);
+
+  let status, headline, verdictHtml;
+  if (sim.hitType === 'gap') {
+    status = 'bad'; headline = 'Недолёт';
+    verdictHtml = `<div class="verdict bad">Недолёт. До начала приземления не хватает ${fmtL(gap - sim.xLand)}. Добавь скорости или сделай угол вылета больше.</div>`;
+  } else if (sim.hitType === 'landing') {
+    if (sim.impactAngle > IMPACT_LIMIT) {
+      status = 'warn'; headline = 'Жёсткое приземление';
+      verdictHtml = `<div class="verdict warn">Жёсткое приземление: угол входа ${imp}° (комфортно до ${IMPACT_LIMIT}°). Удлини приземление или сбавь скорость.</div>`;
+    } else {
+      status = 'good'; headline = 'Приземление в цель';
+      verdictHtml = `<div class="verdict good">Приземление в цель. Падение в ${fmtL(distFromStart)} от начала горки (${pct}% её длины). Угол входа ${imp}°.</div>`;
+    }
+  } else {
+    status = 'over'; headline = 'Перелёт';
+    verdictHtml = `<div class="verdict bad">Перелёт. Улетишь за приземление на ${fmtL(sim.xLand - gap - landLen)}. Сбавь скорость.</div>`;
+  }
+  if (sharpRamp) {
+    verdictHtml += `<div class="verdict warn" style="margin-top:6px;">Резкий радиус вылета (${fmtL(rad)} &lt; ${fmtL(2.8)}) — на заезде сильно прожмёт вилку.</div>`;
+  }
+  verdictEl.innerHTML = verdictHtml;
+
+  setSummary(status, headline, sim.hitType === 'landing' ? `${fmtS(v0kmh)} · вход ${imp}°` : fmtS(v0kmh));
+  if (lastStatus !== null && lastStatus !== status) {
+    pulse(verdictEl); pulse($('stickySummary'));
+    vibrate(status === 'good' ? 12 : [8, 40, 8]);
+  }
+  lastStatus = status;
+
+  renderCorridor(speedScan(angleDeg, h1, h2, gap, landLen), v0kmh, corr);
+  renderSpread(spr, v0kmh, angleDeg, h1, h2, gap, landLen, sim);
+
+  mainFlight.innerHTML =
+    flightCard('Куда прилетит', 'xl', Units.toLen(sim.xLand), 1, Units.len()) +
+    flightCard('Начало приземления', 'gp', Units.toLen(gap), 1, Units.len()) +
+    flightCard('Угол входа', 'ia', sim.impactAngle, 0, '°') +
+    flightCard('Скорость входа', 'vi', Units.toSpd(sim.vLand * 3.6), 0, Units.spd());
+  tweenNumbers(mainFlight);
+
+  if (compareA && compareSim) {
+    const A = compareSim;
+    cmp.innerHTML = `<div class="section-title">Сравнение: А (пунктир) → Б (сейчас)</div><div class="info-list">` +
+      infoRow('Исход', `${outcome(A)} → ${outcome(sim)}`) +
+      infoRow('Падение от кромки', `${fmtL(A.xLand)} → ${fmtL(sim.xLand)}`) +
+      infoRow('Угол входа', `${A.impactAngle.toFixed(0)}° → ${imp}°`) +
+      infoRow('Скорость входа', `${fmtS(A.vLand * 3.6)} → ${fmtS(sim.vLand * 3.6)}`) +
+      infoRow('Высота полёта', `${fmtL(A.maxY)} → ${fmtL(sim.maxY)}`) + `</div>`;
+  } else {
+    cmp.innerHTML = '';
+  }
+
+  paramsList.innerHTML =
+    infoRow('Высота вылета', fmtL(h1)) +
+    infoRow('Высота приземления', fmtL(h2)) +
+    infoRow('Угол вылета', angleDeg.toFixed(0) + '°') +
+    infoRow('Длина разрыва', fmtL(gap)) +
+    infoRow('Длина приземления', fmtL(landLen)) +
+    infoRow('Ширина фигуры', fmtL(width));
+
+  const volTxt = Units.imperial ? (volume * Math.pow(Units.FT, 3)).toFixed(1) + ' фт³' : volume.toFixed(2) + ' м³';
+  buildList.innerHTML =
+    infoRow('Высота полёта', fmtL(sim.maxY)) +
+    infoRow('Время в воздухе', sim.flightTime.toFixed(2) + ' с') +
+    infoRow('Радиус вылета', fmtL(rad)) +
+    infoRow('Объём грунта', volTxt) +
+    infoRow('Нужно тачек', wheelbarrows.toString() + ' шт');
+
+  lastCalc = { volume, wheelbarrows, rad, status, headline, v0kmh, angleDeg, h1, h2, gap, landLen, width, imp: sim.impactAngle, sim };
+  scheduleHist();
+  draw(sim, geom, landLen, h1, h2, angleDeg, gap);
+}
+
+function flightCard(name, key, val, d, unit) {
+  return `<div class="flight-card">
+    <div class="name">${name}</div>
+    <div class="val"><span class="num" data-k="${key}" data-v="${val}" data-d="${d}">${val.toFixed(d)}</span> <span class="unit">${unit}</span></div>
+  </div>`;
+}
+
+function infoRow(name, val) {
+  return `<div class="info-row">
+    <div class="name">${name}</div>
+    <div class="val">${val}</div>
+  </div>`;
+}
+
+/* ---------- AUTO ---------- */
+function autoSpeed() {
+  const angleDeg = getM('angle'), h1 = getM('height'), h2 = getM('landHeight'), gap = getM('gap'), landLen = getM('land');
+  if ([angleDeg, h1, h2, gap, landLen].some(v => isNaN(v))) return;
+
+  let lo = 5, hi = 120;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    const sm = simulate(mid / 3.6, angleDeg, h1, h2, gap, landLen);
+    if (sm.hitType === 'gap') lo = mid;
+    else if (sm.hitType === 'landing') {
+      if (sm.landU < 0.5) lo = mid;
+      else hi = mid;
+    } else hi = mid;
+  }
+  setM('speed', Math.round((lo + hi) / 2));
+  clearActivePresets();
+  calc();
+}
+
+function autoLandLen() {
+  const v0kmh = getM('speed'), angleDeg = getM('angle'), h1 = getM('height'), h2 = getM('landHeight'), gap = getM('gap');
+  if ([v0kmh, angleDeg, h1, h2, gap].some(v => isNaN(v))) return;
+  const v0 = v0kmh / 3.6;
+
+  let bestLandLen = 3.5, bestDiff = Infinity;
+  for (let ll = 1; ll <= 12; ll += 0.05) {
+    const sm = simulate(v0, angleDeg, h1, h2, gap, ll);
+    if (sm.hitType === 'landing') {
+      const diff = Math.abs(sm.landU - 0.5) + Math.max(0, sm.impactAngle - 20) * 0.1;
+      if (diff < bestDiff) { bestDiff = diff; bestLandLen = ll; }
+    }
+  }
+  setM('land', Math.round(bestLandLen * 10) / 10);
+  clearActivePresets();
+  calc();
+}
+
+/* ---------- SAVE / LOAD ---------- */
+/* Сохранённые фигуры всегда хранятся в метрике (м, °, км/ч) */
+function getCurrentParams() {
+  const o = {};
+  PARAM_IDS.forEach(k => { const v = getM(k); o[k] = isNaN(v) ? NaN : Math.round(v * 1000) / 1000; });
+  return o;
+}
+
+function setCurrentParams(p) {
+  PARAM_IDS.forEach(k => setM(k, +p[k]));
+  clearActivePresets();
+  calc();
+}
+
+/* ===== МОДУЛЬ Share: ссылка, PNG, резервная копия ===== */
+const HASH_KEYS = { h: 'height', h2: 'landHeight', a: 'angle', g: 'gap', l: 'land', v: 'speed', w: 'width' };
+
+function buildShareUrl() {
+  const p = getCurrentParams();
+  return location.href.split('#')[0] + '#' + Object.keys(HASH_KEYS).map(k => k + '=' + p[HASH_KEYS[k]]).join('&');
+}
+
+function loadFromHash() {
+  const h = location.hash.replace(/^#/, '');
+  if (!h || h.indexOf('=') < 0) return false;
+  const q = new URLSearchParams(h);
+  let ok = false;
+  for (const k in HASH_KEYS) {
+    const v = parseFloat(q.get(k));
+    if (!isNaN(v)) { setM(HASH_KEYS[k], v); ok = true; }
+  }
+  return ok;
+}
+
+async function shareLink() {
+  const url = buildShareUrl();
+  try {
+    if (navigator.share) { await navigator.share({ title: 'JumpCalc', text: 'Моя фигура в JumpCalc', url }); return; }
+  } catch (err) { if (err && err.name === 'AbortError') return; }
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch (err) {
+    const ta = document.createElement('textarea');
+    ta.value = url; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e2) {}
+    ta.remove();
+  }
+  showToast('Ссылка скопирована');
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function savePng() {
+  $('canvas').toBlob(b => { if (b) { downloadBlob(b, 'jumpcalc-figure.png'); showToast('PNG сохранён'); } }, 'image/png');
+}
+
+function exportSaved() {
+  const data = { app: 'JumpCalc', version: 1, exported: new Date().toISOString(), figures: loadSavedList() };
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'jumpcalc-backup.json');
+  showToast('Резервная копия сохранена');
+}
+
+function importSaved(e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      const arr = Array.isArray(d) ? d : d.figures;
+      if (!Array.isArray(arr)) throw new Error('bad');
+      const valid = arr.filter(x => x && x.params && PARAM_IDS.every(k => isFinite(parseFloat(x.params[k]))));
+      const cur = loadSavedList();
+      const ids = new Set(cur.map(x => x.id));
+      let n = 0;
+      valid.forEach(x => {
+        if (x.id !== undefined && ids.has(x.id)) return;
+        const id = x.id !== undefined ? x.id : Date.now() + n;
+        cur.push({ id, name: String(x.name || 'Фигура').slice(0, 40), params: x.params, created: x.created || '', place: String(x.place || '').slice(0, 60), note: String(x.note || '').slice(0, 400), thumb: safeImg(x.thumb) ? x.thumb : null, photo: safeImg(x.photo) ? x.photo : null });
+        ids.add(id); n++;
+      });
+      storeSavedList(cur);
+      renderSavedList();
+      showToast('Импортировано: ' + n);
+    } catch (err) {
+      showToast('Не удалось прочитать файл');
+    }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+}
+
+function loadSavedList() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch (err) { return []; }
+}
+
+function storeSavedList(list) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); return true; }
+  catch (err) { return false; }
+}
+
+/* ----- заметки, место, фото и миниатюра графика ----- */
+let pendingNotePhoto = null, editingId = null, editPhotoData;
+
+function safeImg(sv) { return typeof sv === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(sv); }
+
+function resizeImageFile(file, maxW, q, cb) {
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = () => cb(null);
+    img.src = r.result;
+  };
+  r.onerror = () => cb(null);
+  r.readAsDataURL(file);
+}
+
+function graphThumb() {
+  const src = $('canvas');
+  if (!src.width) return null;
+  const w = 320, k = w / src.width;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = Math.max(1, Math.round(src.height * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  try { return c.toDataURL('image/jpeg', 0.6); } catch (err) { return null; }
+}
+
+function updateNotePhotoUI() {
+  $('notePhotoState').textContent = pendingNotePhoto ? 'Фото прикреплено' : 'Фото не выбрано';
+  $('notePhotoClear').hidden = !pendingNotePhoto;
+}
+function pickNotePhoto(e) {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  resizeImageFile(f, 480, 0.7, d => {
+    if (!d) { showToast('Не удалось прочитать фото'); return; }
+    pendingNotePhoto = d; updateNotePhotoUI();
+  });
+}
+function clearNotePhoto() { pendingNotePhoto = null; updateNotePhotoUI(); }
+
+function saveCurrent() {
+  const nameInput = $('saveName');
+  const name = (nameInput.value || '').trim() || ('Фигура ' + new Date().toLocaleString());
+  const item = {
+    id: Date.now(), name, params: getCurrentParams(), created: new Date().toLocaleString(),
+    place: $('savePlace').value.trim(), note: $('saveNote').value.trim(),
+    thumb: graphThumb(), photo: pendingNotePhoto
+  };
+  const list = loadSavedList();
+  list.unshift(item);
+  let msg = 'Фигура сохранена';
+  if (!storeSavedList(list)) {
+    item.photo = null;
+    if (!storeSavedList(list)) { showToast('Не хватает места в хранилище'); return; }
+    msg = 'Сохранено без фото — мало места';
+  }
+  nameInput.value = ''; $('savePlace').value = ''; $('saveNote').value = '';
+  pendingNotePhoto = null; updateNotePhotoUI();
+  renderSavedList();
+  showToast(msg);
+}
+
+function renderSavedList() {
+  const container = $('savedList');
+  const list = loadSavedList();
+
+  if (!list.length) {
+    container.innerHTML = `<div class="saved-empty">Пока ничего не сохранено. Введи название и нажми «Сохранить».</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(item => {
+    const pr = item.params;
+    const line = `H1 ${fmtL(+pr.height)} · H2 ${fmtL(+pr.landHeight)} · ${(+pr.angle).toFixed(0)}° · ${fmtL(+pr.gap)}`;
+    if (editingId === item.id) {
+      return `<div class="saved-item editing"><div class="saved-edit">
+        <b>${escapeHtml(item.name)}</b>
+        <input id="ePlace" type="text" maxlength="60" placeholder="Место" aria-label="Место" value="${escapeHtml(item.place || '')}">
+        <textarea id="eNote" rows="3" maxlength="400" placeholder="Заметка" aria-label="Заметка">${escapeHtml(item.note || '')}</textarea>
+        <div class="tools" style="justify-content:flex-start;margin-top:0">
+          <button onclick="document.getElementById('editPhotoInput').click()">Фото</button>
+          <button onclick="removeEditPhoto()">Убрать фото</button>
+          <span id="eState" class="tool-note" style="margin:0">${item.photo ? 'Есть фото' : 'Фото нет'}</span>
+        </div>
+        <div class="tools" style="justify-content:flex-start;margin-top:0">
+          <button onclick="applyEdit(${item.id})">Сохранить</button>
+          <button onclick="cancelEdit()">Отмена</button>
+        </div></div></div>`;
+    }
+    return `<div class="saved-item"><div class="saved-main">
+        ${safeImg(item.thumb) ? `<img class="saved-thumb" src="${item.thumb}" alt="График фигуры">` : ''}
+        <div class="meta">
+          <b>${escapeHtml(item.name)}</b><br>${line}<br>
+          <span class="saved-date">${escapeHtml(item.created || '')}${item.place ? ' · ' + escapeHtml(item.place) : ''}</span>
+          ${item.note ? `<div class="saved-note">${escapeHtml(item.note)}</div>` : ''}
+          ${safeImg(item.photo) ? `<img class="saved-photo" src="${item.photo}" alt="Фото фигуры">` : ''}
+        </div></div>
+        <div class="actions">
+          <button onclick="loadSaved(${item.id})">Загрузить</button>
+          <button onclick="editSaved(${item.id})">Заметка</button>
+          <button onclick="deleteSaved(${item.id})">Удалить</button>
+        </div></div>`;
+  }).join('');
+}
+
+function editSaved(id) { editingId = id; editPhotoData = undefined; renderSavedList(); }
+function cancelEdit() { editingId = null; renderSavedList(); }
+function pickEditPhoto(e) {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  resizeImageFile(f, 480, 0.7, d => {
+    if (!d) { showToast('Не удалось прочитать фото'); return; }
+    editPhotoData = d;
+    const st = $('eState'); if (st) st.textContent = 'Новое фото выбрано';
+  });
+}
+function removeEditPhoto() { editPhotoData = null; const st = $('eState'); if (st) st.textContent = 'Фото будет удалено'; }
+function applyEdit(id) {
+  const list = loadSavedList();
+  const item = list.find(x => x.id === id);
+  if (!item) return;
+  item.place = $('ePlace').value.trim();
+  item.note = $('eNote').value.trim();
+  if (editPhotoData !== undefined) item.photo = editPhotoData;
+  if (!storeSavedList(list)) { showToast('Не хватает места в хранилище'); return; }
+  editingId = null;
+  renderSavedList();
+  showToast('Заметка сохранена');
+}
+
+function loadSaved(id) {
+  const list = loadSavedList();
+  const item = list.find(x => x.id === id);
+  if (!item) return;
+  setCurrentParams(item.params);
+  document.getElementById('saveName').value = item.name;
+  openPage('calc');
+}
+
+function deleteSaved(id) {
+  const list = loadSavedList().filter(x => x.id !== id);
+  storeSavedList(list);
+  renderSavedList();
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* ---------- CANVAS ---------- */
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+    return this;
+  };
+}
+
+let lastSim = null, lastMeta = null;
+
+/* Единая геометрия вида: используется и для отрисовки, и для перетаскивания точек, и для тапа */
+function getView(W, H, geom, gap, landLen, h1, sim) {
+  const padL = 34, padR = 34, padT = 14, padB = 24;
+  let reach = geom.leftSlope + gap + landLen, maxY = sim.maxY, h1max = h1;
+  if (compareA && compareSim) {
+    reach = Math.max(reach, geom.leftSlope + compareA.gap + compareA.land);
+    maxY = Math.max(maxY, compareSim.maxY);
+    h1max = Math.max(h1, compareA.h1);
+  }
+  const worldW = reach + 2;
+  const worldH = Math.max(maxY, 0.2) * 1.15 + h1max;
+  const baseScale = Math.min((W - padL - padR) / worldW, (H - padT - padB) / worldH);
+  const scale = baseScale * view.zoom;
+  const originX = padL + (W - padL - padR - worldW * baseScale) / 2 + view.panX;
+  const usedH = worldH * baseScale;
+  const extraTop = (H - padT - padB - usedH) / 2;
+  const groundY = padT + extraTop + usedH + view.panY;
+  const tableY = groundY - h1 * scale;
+  return {
+    W, H, padL, padR, worldW, scale, originX, groundY, tableY,
+    toX: x => originX + x * scale,
+    toY: y => tableY - y * scale,
+    fromPx: (px, py) => ({ x: (px - originX) / scale, y: (tableY - py) / scale })
+  };
+}
+
+function viewNow() {
+  const r = $('canvas').getBoundingClientRect();
+  return getView(r.width, r.height, lastMeta.geom, lastMeta.gap, lastMeta.landLen, lastMeta.h1, lastSim);
+}
+
+function draw(sim, geom, landLen, h1, h2, angleDeg, gap) {
+  lastSim = sim;
+  lastMeta = { geom, landLen, h1, h2, angleDeg, gap };
+  if (probeIdx !== null && probeIdx >= sim.points.length) probeIdx = null;
+  renderScene(sim, geom, landLen, h1, h2, angleDeg, gap);
+}
+
+function toggleCompare() {
+  const btn = $('cmpBtn');
+  if (compareA) {
+    compareA = null; compareSim = null;
+    btn.textContent = 'Зафиксировать как А';
+    showToast('Сравнение выключено');
+  } else {
+    const h1 = getM('height'), h2 = getM('landHeight'), gap = getM('gap'), land = getM('land'), speed = getM('speed'), angle = getM('angle');
+    if ([h1, h2, gap, land, speed, angle].some(isNaN)) { showToast('Сначала введи корректные значения'); return; }
+    compareA = { h1, h2, gap, land, speed, angle: Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, angle)), width: getM('width') };
+    btn.textContent = 'Сбросить А';
+    showToast('Вариант А зафиксирован — меняй параметры');
+  }
+  calc();
+}
+
+function renderScene(sim, geom, landLen, h1, h2, angleDeg, gap) {
+  const canvas = $('canvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  const { p1x, p2x, p2y, dH } = geom;
+  const V = getView(W, H, geom, gap, landLen, h1, sim);
+  const { toX, toY, padL, padR, worldW } = V;
+  const actualGroundY = V.groundY;
+
+  /* Цвета из текущей (возможно анимируемой) палитры — без рассинхрона с CSS */
+  const bg = rgba(canvasPal.bg);
+  const grid = rgba(canvasPal.grid);
+  const ground = rgba(canvasPal.ground);
+  const groundLine = rgba(canvasPal.groundLine);
+  const tableFill = rgba(canvasPal.tableFill);
+  const tableLine = rgba(canvasPal.tableLine);
+  const darkBg = canvasPal.bg[0] < 128;
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = grid;
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+  for (let gy = 0; gy < H; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, actualGroundY, W, H - actualGroundY);
+  ctx.strokeStyle = groundLine;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(padL - 8, actualGroundY); ctx.lineTo(W - padR + 8, actualGroundY); ctx.stroke();
+
+  // стол
+  ctx.fillStyle = tableFill;
+  ctx.beginPath();
+  ctx.moveTo(toX(p1x), toY(-h1));
+  ctx.lineTo(toX(p1x), toY(0));
+  ctx.lineTo(toX(p2x), toY(p2y));
+  ctx.lineTo(toX(p2x), toY(-h1));
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = tableLine;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(toX(p1x), toY(0)); ctx.lineTo(toX(p2x), toY(p2y)); ctx.stroke();
+
+  // вылет
+  const rampPts = [];
+  const nPow = Math.max(1.5, Math.min(4, Math.tan(angleDeg * Math.PI / 180) * p1x / h1));
+  for (let i = 0; i <= 32; i++) {
+    const u = i / 32;
+    rampPts.push({ x: p1x * u, y: -h1 + h1 * Math.pow(u, nPow) });
+  }
+  ctx.fillStyle = 'rgba(192,82,76,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(toX(0), toY(-h1));
+  rampPts.forEach(p => ctx.lineTo(toX(p.x), toY(p.y)));
+  ctx.lineTo(toX(p1x), toY(-h1));
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#c0524c';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  rampPts.forEach((p, i) => {
+    const x = toX(p.x), y = toY(p.y);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // чаша: заливка
+  const N = 48;
+  ctx.fillStyle = 'rgba(63,155,99,0.14)';
+  ctx.beginPath();
+  ctx.moveTo(toX(p2x), toY(p2y));
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    ctx.lineTo(toX(p2x + landLen * u), toY(landingRelY(u, dH, h1)));
+  }
+  ctx.lineTo(toX(p2x + landLen), toY(-h1));
+  ctx.lineTo(toX(p2x), toY(-h1));
+  ctx.closePath();
+  ctx.fill();
+
+  // чаша: контур, окрашенный по комфорту угла входа (зелёный → красный)
+  const aRad = angleDeg * Math.PI / 180;
+  const vx0 = sim.v0 * Math.cos(aRad), vy0 = sim.v0 * Math.sin(aRad);
+  const hueAt = (u) => {
+    const t = (gap + landLen * u) / vx0;
+    const la = Math.atan2(-(vy0 - g * t), vx0) * 180 / Math.PI;
+    const slope = Math.atan((dH + h1) / landLen * 6 * u * (1 - u)) * 180 / Math.PI;
+    const k = Math.min(1, Math.abs(Math.abs(la) - slope) / (IMPACT_LIMIT * 1.4));
+    return 130 * (1 - k);
+  };
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  let px = toX(p2x), py = toY(p2y);
+  for (let i = 1; i <= N; i++) {
+    const u = i / N;
+    const nx = toX(p2x + landLen * u), ny = toY(landingRelY(u, dH, h1));
+    ctx.strokeStyle = `hsl(${hueAt((i - 0.5) / N).toFixed(0)},62%,${darkBg ? 58 : 40}%)`;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke();
+    px = nx; py = ny;
+  }
+  ctx.lineCap = 'butt';
+
+  // вариант А (пунктир), совмещён по кромке вылета
+  if (compareA && compareSim) {
+    const A = compareA;
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#9b6bd1';
+    ctx.beginPath(); ctx.moveTo(toX(p1x), toY(0)); ctx.lineTo(toX(p1x + A.gap), toY(A.h2 - A.h1)); ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const x = toX(p1x + A.gap + A.land * u), y = toY(landingRelY(u, A.h2 - A.h1, A.h1));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    compareSim.points.forEach((p, i) => {
+      const x = toX(p1x + p.x), y = toY(p.y);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#9b6bd1';
+    ctx.beginPath(); ctx.arc(toX(p1x + compareSim.xLand), toY(compareSim.yLand), 5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // траектория
+  ctx.strokeStyle = '#4c7fb0';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  sim.points.forEach((p, i) => {
+    const x = toX(p1x + p.x), y = toY(p.y);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // точки 1/2
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(toX(p1x), toY(0), 9, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#c0524c';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(toX(p1x), toY(0), 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#c0524c';
+  ctx.beginPath(); ctx.arc(toX(p1x), toY(0), 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 9px -apple-system, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('1', toX(p1x), toY(0) + 1);
+
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(toX(p2x), toY(p2y), 9, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#3f9b63';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(toX(p2x), toY(p2y), 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#3f9b63';
+  ctx.beginPath(); ctx.arc(toX(p2x), toY(p2y), 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillText('2', toX(p2x), toY(p2y) + 1);
+
+  // точка падения
+  ctx.fillStyle = '#b88f3a';
+  ctx.beginPath(); ctx.arc(toX(p1x + sim.xLand), toY(sim.yLand), 6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = bg;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(toX(p1x + sim.xLand), toY(sim.yLand), 6, 0, Math.PI * 2); ctx.stroke();
+
+  const fs = worldW < 8 ? 9 : 10;
+  drawLabel(ctx, fmtL(h1), toX(p1x) - 27, toY(0) - 12, fs);
+  drawLabel(ctx, fmtL(gap), toX(p1x + gap / 2), toY(0) + 14, fs);
+  drawLabel(ctx, fmtL(landLen), toX(p2x + landLen * 0.55), toY(landingRelY(0.55, dH, h1)) + 14, fs);
+
+  // тап по графику: значения в выбранной точке траектории
+  if (probeIdx !== null && sim.points[probeIdx]) {
+    const pt = sim.points[probeIdx];
+    const x = toX(p1x + pt.x), y = toY(pt.y);
+    const v = Math.sqrt(Math.max(0, sim.v0 * sim.v0 - 2 * g * pt.y)) * 3.6;
+    ctx.strokeStyle = '#4c7fb0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#4c7fb0';
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+    const label = `→ ${fmtL(pt.x)}  ↑ ${fmtL(pt.y)}  ${fmtS(v)}`;
+    drawLabel(ctx, label, Math.max(70, Math.min(W - 70, x)), Math.max(30, y - 12), 10);
+  }
+}
+
+function drawLabel(ctx, text, x, y, fontSize) {
+  ctx.font = `600 ${fontSize || 10}px -apple-system, sans-serif`;
+  const w = ctx.measureText(text).width + 8;
+  const h = 14;
+  ctx.fillStyle = rgba(canvasPal.labelBg);
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h, w, h, 3);
+  ctx.fill();
+  ctx.fillStyle = rgba(canvasPal.labelText);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y - h / 2 + 1);
+}
+
+const canvasEl = document.getElementById('canvas');
+const zoomLevelEl = document.getElementById('zoom-level');
+
+function updateZoomLabel() {
+  zoomLevelEl.textContent = Math.round(view.zoom * 100) + '%';
+  canvasEl.style.touchAction = view.zoom > 1.001 ? 'none' : 'pan-y';
+}
+
+function zoomBy(factor) {
+  view.zoom = Math.min(5, Math.max(0.4, view.zoom * factor));
+  updateZoomLabel();
+  rerenderScene();
+}
+
+function resetView() {
+  view = { zoom: 1, panX: 0, panY: 0 };
+  probeIdx = null;
+  updateZoomLabel();
+  PARAM_IDS.forEach(k => setM(k, DEFAULTS[k]));
+  clearActivePresets();
+  $('preset-medium').classList.add('active');
+  calc();
+}
+
+/* ---------- TOOLS ---------- */
+function showTool(name) {
+  ['level','steps','gps','photo'].forEach(n => {
+    const panel = document.getElementById('panel-' + n);
+    const tab = document.getElementById('tab-' + n);
+    if (panel) panel.classList.toggle('open', n === name);
+    if (tab) tab.classList.toggle('active', n === name);
+  });
+}
+
+/* Угломер */
+let levelEnabled = false;
+let levelCurrent = null;
+let levelHandler = null;
+
+function levelStatus(text) {
+  document.getElementById('levelStatus').textContent = text;
+}
+
+async function toggleLevel() {
+  const btn = document.getElementById('levelToggle');
+
+  if (levelEnabled) {
+    disableLevel();
+    return;
+  }
+
+  if (!('DeviceOrientationEvent' in window)) {
+    levelStatus('Датчик наклона недоступен.');
+    return;
+  }
+
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const perm = await DeviceOrientationEvent.requestPermission();
+      if (perm !== 'granted') {
+        levelStatus('Доступ к датчику не разрешён.');
+        return;
+      }
+    }
+
+    levelEnabled = true;
+    btn.textContent = 'Выключить угломер';
+    levelStatus('Держи телефон вдоль склона вылета.');
+
+    levelHandler = (e) => {
+      const beta = e.beta;
+      const gamma = e.gamma;
+      if (beta == null && gamma == null) return;
+
+      let angle = 0;
+      if (beta != null) {
+        angle = Math.abs(beta);
+        if (angle < 10 && gamma != null) angle = Math.abs(gamma);
+      } else if (gamma != null) {
+        angle = Math.abs(gamma);
+      }
+
+      angle = Math.max(0, Math.min(90, angle));
+
+      levelCurrent = angle;
+      document.getElementById('levelAngle').textContent = Math.round(angle) + '°';
+    };
+
+    window.addEventListener('deviceorientation', levelHandler, true);
+  } catch (err) {
+    levelStatus('Ошибка датчика: ' + err.message);
+  }
+}
+
+function disableLevel() {
+  levelEnabled = false;
+  const btn = document.getElementById('levelToggle');
+  if (btn) btn.textContent = 'Включить угломер';
+  if (levelHandler) {
+    window.removeEventListener('deviceorientation', levelHandler, true);
+    levelHandler = null;
+  }
+  levelStatus('Угломер выключен.');
+}
+
+function applyLevelAngle() {
+  if (levelCurrent == null) {
+    levelStatus('Сначала включи угломер и наклони телефон.');
+    return;
+  }
+
+  const angle = Math.round(Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, levelCurrent)));
+  document.getElementById('angle').value = angle;
+  clearActivePresets();
+  calc();
+  levelStatus('Угол ' + angle + '° подставлен.');
+}
+
+/* Шагомер */
+function calcSteps() {
+  const n = parseFloat(document.getElementById('stepsCount').value) || 0;
+  const len = parseFloat(document.getElementById('stepLen').value) || 0;
+  const total = n * len;
+  document.getElementById('stepsResult').textContent = total.toFixed(2) + ' м';
+}
+
+function applyStepsTo(fieldId) {
+  const n = parseFloat(document.getElementById('stepsCount').value) || 0;
+  const len = parseFloat(document.getElementById('stepLen').value) || 0;
+  const total = Math.max(0.5, Math.round(n * len * 10) / 10);
+  setM(fieldId, total);
+  clearActivePresets();
+  calc();
+}
+
+/* GPS */
+let gpsWatchId = null;
+let gpsEnabled = false;
+let gpsCurrent = null;
+let gpsLastPos = null;
+
+function gpsStatus(text) {
+  document.getElementById('gpsStatus').textContent = text;
+}
+
+function toggleGps() {
+  const btn = document.getElementById('gpsToggle');
+
+  if (gpsEnabled) {
+    if (gpsWatchId != null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+    }
+    gpsWatchId = null;
+    gpsEnabled = false;
+    gpsLastPos = null;
+    if (btn) btn.textContent = 'Включить GPS';
+    gpsStatus('GPS выключен.');
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    gpsStatus('GPS недоступен.');
+    return;
+  }
+
+  gpsEnabled = true;
+  if (btn) btn.textContent = 'Выключить GPS';
+  gpsStatus('Ловим сигнал GPS…');
+
+  gpsWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const now = pos.timestamp;
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+
+      if (gpsLastPos) {
+        const dt = (now - gpsLastPos.t) / 1000;
+        if (dt > 0.2) {
+          const dist = haversineMeters(gpsLastPos.lat, gpsLastPos.lon, lat, lon);
+          const speed = dist / dt;
+          const kmh = speed * 3.6;
+          gpsCurrent = kmh;
+          document.getElementById('gpsSpeed').textContent = fmtS(kmh);
+          gpsStatus('Скорость по GPS обновлена.');
+        }
+      }
+
+      gpsLastPos = { lat, lon, t: now };
+    },
+    (err) => {
+      gpsStatus('Ошибка GPS: ' + err.message);
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+  );
+}
+
+function applyGpsSpeed() {
+  if (gpsCurrent == null) {
+    gpsStatus('Сначала включи GPS и подожди пару секунд.');
+    return;
+  }
+  const kmh = Math.max(5, Math.round(gpsCurrent));
+  setM('speed', kmh);
+  clearActivePresets();
+  calc();
+  gpsStatus('Скорость ' + fmtS(kmh) + ' подставлена.');
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (d) => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/* ---------- PHOTO до 4 снимков ---------- */
+let photoItems = [];
+
+function handlePhotos(e) {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+
+  const remaining = 4 - photoItems.length;
+  const toAdd = files.slice(0, Math.max(0, remaining));
+  if (!toAdd.length) {
+    e.target.value = '';
+    return;
+  }
+
+  let loaded = 0;
+  const total = toAdd.length;
+
+  toAdd.forEach((file) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        photoItems.push({ url: ev.target.result, img });
+        loaded++;
+        if (loaded === total) {
+          renderPhotoGrid();
+          analyzeAllPhotos();
+        }
+      };
+      img.onerror = () => {
+        loaded++;
+        if (loaded === total) {
+          renderPhotoGrid();
+          analyzeAllPhotos();
+        }
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  e.target.value = '';
+}
+
+function renderPhotoGrid() {
+  const grid = document.getElementById('photoGrid');
+  if (!photoItems.length) {
+    grid.innerHTML = '';
+    return;
+  }
+
+  grid.innerHTML = photoItems.map((item, idx) => `
+    <div class="photo-thumb">
+      <img src="${item.url}" alt="Фото ${idx+1}">
+      <span class="idx">${idx+1}</span>
+      <button class="del" onclick="removePhoto(${idx})">✕</button>
+    </div>
+  `).join('');
+}
+
+function removePhoto(idx) {
+  photoItems.splice(idx, 1);
+  renderPhotoGrid();
+  analyzeAllPhotos();
+}
+
+function clearPhotos() {
+  photoItems = [];
+  renderPhotoGrid();
+  document.getElementById('photoInput').value = '';
+  document.getElementById('photoAdvice').innerHTML =
+    '<p style="color:var(--muted);font-size:0.72rem;">Добавь 1–4 фото сбоку — оценим примерный угол вылета, зелень, камни и дадим советы.</p>';
+}
+
+function analyzeAllPhotos() {
+  if (!photoItems.length) {
+    clearPhotos();
+    return;
+  }
+
+  const results = [];
+  for (const item of photoItems) {
+    const res = analyzeOnePhoto(item.img);
+    if (res) results.push(res);
+  }
+
+  if (!results.length) {
+    document.getElementById('photoAdvice').innerHTML =
+      '<p style="color:var(--bad);font-size:0.74rem;">Не удалось прочитать пиксели фото.</p>';
+    return;
+  }
+
+  const avg = (arr) => arr.reduce((s, v) => s + v, 0) / arr.length;
+  const greenPct = Math.round(avg(results.map(r => r.greenPct)));
+  const darkGreenPct = Math.round(avg(results.map(r => r.darkGreenPct)));
+  const grayPct = Math.round(avg(results.map(r => r.grayPct)));
+  const darkPct = Math.round(avg(results.map(r => r.darkPct)));
+  const brightPct = Math.round(avg(results.map(r => r.brightPct)));
+  const topLum = avg(results.map(r => r.topLum));
+  const botLum = avg(results.map(r => r.botLum));
+
+  const angleVals = results.map(r => r.approxAngle).filter(v => v !== null);
+  const approxAngle = angleVals.length ? avg(angleVals) : null;
+
+  const tips = [];
+
+  if (approxAngle !== null) {
+    const a = Math.round(approxAngle);
+    if (a < 12) {
+      tips.push(`По контуру угол вылета выглядит пологим (~${a}°). Для дёрта обычно нужно 18–28°: подними край или сделай склон круче.`);
+    } else if (a > 38) {
+      tips.push(`По контуру угол вылета выглядит крутым (~${a}°). Прыжок будет высоким, но вход жёстким: удлини приземление или уменьши угол.`);
+    } else {
+      tips.push(`По контуру угол вылета примерно ~${a}°. Это в нормальном диапазоне для дёрта (18–30°).`);
+    }
+    tips.push('Оценка приблизительная: для точного угла используй угломер.');
+  } else {
+    tips.push('Не удалось оценить угол по фото: фигура плохо видна или снята не сбоку. Сделай фото строго сбоку, чтобы в кадре были вылет, разрыв и приземление.');
+  }
+
+  if (greenPct >= 25) {
+    tips.push(`Много зелени (~${greenPct}%): кусты/трава в зоне разгона и приземления будут тормозить — выкоси и подрежь.`);
+  } else if (greenPct < 10) {
+    tips.push('Зелени почти нет — площадка открытая. Проверь только корни и пеньки.');
+  }
+
+  if (darkGreenPct >= 8) {
+    tips.push(`Тёмно-зелёные участки (~${darkGreenPct}%): густые кусты или тень. Убери их в первую очередь.`);
+  }
+
+  if (grayPct >= 25) {
+    tips.push(`Серые участки (~${grayPct}%): камни/щебень/бетон. Камни в зоне приземления убрать.`);
+  }
+
+  if (darkPct >= 30) {
+    tips.push(`Много тёмных зон (~${darkPct}%): тень или низина. Проверь воду и сделай дренаж.`);
+  }
+
+  if (brightPct >= 35) {
+    tips.push(`Много светлых зон (~${brightPct}%): открытое небо/поляна — хорошо для разгонки и обзора.`);
+  }
+
+  if (botLum - topLum > 25) {
+    tips.push('Низ кадра светлее верха — похоже на подъём/склон. Удобно для вылета снизу, приземление выше или на том же уровне.');
+  } else if (topLum - botLum > 25) {
+    tips.push('Верх светлее низа — похоже на спуск. Для вылета сверху нужно длинное приземление или приземление ниже.');
+  } else {
+    tips.push('Перепад яркости ровный — местность относительно плоская. Можно ставить фигуру с одинаковыми высотами.');
+  }
+
+  tips.push('Проверь центр кадра: линию полёта лучше ставить туда. По краям убери высокие ветки и камни.');
+
+  const html = '<ul>' + tips.map(t => `<li>${t}</li>`).join('') + '</ul>';
+  document.getElementById('photoAdvice').innerHTML = html;
+}
+
+function analyzeOnePhoto(img) {
+  const W = 120, H = 90;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+
+  try {
+    ctx.drawImage(img, 0, 0, W, H);
+  } catch (err) {
+    return null;
+  }
+
+  let data;
+  try {
+    data = ctx.getImageData(0, 0, W, H).data;
+  } catch (err) {
+    return null;
+  }
+
+  let green = 0, darkGreen = 0, gray = 0, dark = 0, bright = 0, total = W * H;
+  let sumTopLum = 0, sumBotLum = 0, countTop = 0, countBot = 0;
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      if (g > r * 1.15 && g > b * 1.1) {
+        green++;
+        if (lum < 80) darkGreen++;
+      } else if (Math.abs(r - g) < 20 && Math.abs(g - b) < 20 && lum > 60 && lum < 180) {
+        gray++;
+      }
+
+      if (lum < 50) dark++;
+      if (lum > 190) bright++;
+
+      if (y < H / 2) { sumTopLum += lum; countTop++; }
+      else { sumBotLum += lum; countBot++; }
+    }
+  }
+
+  const boundaryY = new Array(W).fill(-1);
+  for (let x = 0; x < W; x++) {
+    for (let y = H - 1; y >= 0; y--) {
+      const i = (y * W + x) * 4;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isSky = (b > r + 15 && b > g + 10) || lum > 190;
+      if (!isSky) {
+        boundaryY[x] = y;
+        break;
+      }
+    }
+  }
+
+  const third = Math.floor(W / 3);
+  let sumAngle = 0, countAngle = 0;
+
+  for (let x = 2; x < third; x++) {
+    const y0 = boundaryY[x - 1];
+    const y1 = boundaryY[x];
+    if (y0 >= 0 && y1 >= 0) {
+      const dy = y0 - y1;
+      const dx = 1;
+      const ang = Math.atan2(-dy, dx) * 180 / Math.PI;
+      if (ang > -60 && ang < 80) {
+        sumAngle += ang;
+        countAngle++;
+      }
+    }
+  }
+
+  const approxAngle = countAngle > 8 ? sumAngle / countAngle : null;
+
+  return {
+    greenPct: Math.round(green / total * 100),
+    darkGreenPct: Math.round(darkGreen / total * 100),
+    grayPct: Math.round(gray / total * 100),
+    darkPct: Math.round(dark / total * 100),
+    brightPct: Math.round(bright / total * 100),
+    topLum: countTop ? sumTopLum / countTop : 0,
+    botLum: countBot ? sumBotLum / countBot : 0,
+    approxAngle
+  };
+}
+
+/* ---------- CANVAS EVENTS ---------- */
+canvasEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoomBy(e.deltaY < 0 ? 1.1 : 0.9);
+}, { passive: false });
+
+let pinchStart = null;
+let pointers = new Map();
+let dragTarget = null;
+let tapInfo = null, panLast = null, lastTapT = 0;
+
+function getCanvasCoords(e) {
+  const rect = canvasEl.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+function handleTap(e) {
+  if (!lastSim || !lastMeta) return;
+  const { x, y } = getCanvasCoords(e);
+  const V = viewNow();
+  const pts = lastSim.points;
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < pts.length; i += 2) {
+    const dx = V.toX(lastMeta.geom.p1x + pts[i].x) - x, dy = V.toY(pts[i].y) - y;
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  probeIdx = bd < 44 * 44 ? best : null;
+  rerenderScene();
+}
+
+canvasEl.addEventListener('pointerdown', (e) => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchStart = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: view.zoom };
+    dragTarget = null;
+    tapInfo = null;
+    return;
+  }
+
+  if (pointers.size === 1) {
+    tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, id: e.pointerId };
+    panLast = { x: e.clientX, y: e.clientY };
+  }
+
+  if (pointers.size === 1 && editMode && lastMeta) {
+    const { x, y } = getCanvasCoords(e);
+    const V = viewNow();
+    const { geom } = lastMeta;
+    if (Math.hypot(x - V.toX(geom.p1x), y - V.tableY) < 30) { dragTarget = 1; tapInfo = null; e.preventDefault(); return; }
+    if (Math.hypot(x - V.toX(geom.p2x), y - V.toY(geom.dH)) < 30) { dragTarget = 2; tapInfo = null; e.preventDefault(); return; }
+  }
+}, { passive: false });
+
+canvasEl.addEventListener('pointermove', (e) => {
+  if (pointers.has(e.pointerId)) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  if (tapInfo && Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 6) tapInfo.moved = true;
+
+  /* Панорамирование одним пальцем/мышью (на телефоне — только при увеличении) */
+  if (panLast && pointers.size === 1 && !dragTarget && tapInfo && tapInfo.moved && (e.pointerType === 'mouse' || view.zoom > 1.001)) {
+    view.panX += e.clientX - panLast.x;
+    view.panY += e.clientY - panLast.y;
+    panLast = { x: e.clientX, y: e.clientY };
+    rerenderScene();
+    return;
+  }
+  if (panLast) panLast = { x: e.clientX, y: e.clientY };
+
+  if (pointers.size === 2 && pinchStart) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    view.zoom = Math.min(5, Math.max(0.4, pinchStart.zoom * (dist / pinchStart.dist)));
+    updateZoomLabel();
+    rerenderScene();
+    return;
+  }
+
+  if (dragTarget && lastMeta) {
+    const { x, y } = getCanvasCoords(e);
+    const V = viewNow();
+    const { geom, h1 } = lastMeta;
+    const w = V.fromPx(x, y);
+
+    if (dragTarget === 1) {
+      const newH1 = Math.max(0.5, Math.min(4, h1 - w.y));
+      setM('height', newH1);
+      if (w.x > 0.3) {
+        setM('angle', Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, Math.atan2(newH1, w.x) * 180 / Math.PI)));
+      }
+      clearActivePresets();
+      calc();
+    } else if (dragTarget === 2) {
+      setM('gap', Math.max(1, Math.min(20, w.x - geom.leftSlope)));
+      setM('landHeight', Math.max(0.5, Math.min(4, h1 + w.y)));
+      clearActivePresets();
+      calc();
+    }
+  }
+});
+
+function endPointer(e) {
+  if (tapInfo && e.type === 'pointerup' && !tapInfo.moved && e.pointerId === tapInfo.id &&
+      performance.now() - tapInfo.t < 500 && !dragTarget) {
+    const nowT = performance.now();
+    if (nowT - lastTapT < 320) { lastTapT = 0; probeIdx = null; resetZoomPan(); }
+    else { lastTapT = nowT; handleTap(e); }
+  }
+  if (tapInfo && e.pointerId === tapInfo.id) tapInfo = null;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchStart = null;
+  if (pointers.size === 0) panLast = null;
+  if (pointers.size === 0) dragTarget = null;
+}
+canvasEl.addEventListener('pointerup', endPointer);
+canvasEl.addEventListener('pointercancel', endPointer);
+
+
+/* ===== Обратная задача ===== */
+function autoSolve() {
+  const v0kmh = getM('speed'), h1 = getM('height'), h2 = getM('landHeight'), gap = getM('gap');
+  if ([v0kmh, h1, h2, gap].some(isNaN)) { showToast('Заполни скорость, высоты и разрыв'); return; }
+  const v0 = v0kmh / 3.6;
+  let best = null;
+  for (let a = ANGLE_MIN; a <= 45; a++) {
+    const rad = h1 / Math.max(0.01, 1 - Math.cos(a * Math.PI / 180));
+    for (let ll = 2; ll <= 12; ll += 0.25) {
+      const sm = simulate(v0, a, h1, h2, gap, ll);
+      if (sm.hitType !== 'landing') continue;
+      let cost = Math.abs(sm.landU - 0.5) * 2 + Math.max(0, sm.impactAngle - 18) * 0.06 + (rad < 2.8 ? 1 : 0) + Math.abs(a - 25) * 0.01 + ll * 0.01;
+      if (sm.impactAngle > IMPACT_LIMIT) cost += 2;
+      if (!best || cost < best.cost) best = { a, ll, cost };
+    }
+  }
+  if (!best) { showToast('Для этих скорости и разрыва решения нет — измени их'); return; }
+  $('angle').value = best.a;
+  setM('land', best.ll);
+  clearActivePresets();
+  calc();
+  showToast(`Подобрано: угол ${best.a}°, приземление ${fmtL(best.ll)}`);
+}
+
+/* ===== Разброс скорости ± ===== */
+let spreadDelta = 3; // км/ч
+function setSpread(n) { spreadDelta = Units.fromSpd(n); calc(); }
+
+function renderSpread(box, v0kmh, angleDeg, h1, h2, gap, landLen, sim) {
+  const mk = (dk) => simulate(Math.max(1, v0kmh + dk) / 3.6, angleDeg, h1, h2, gap, landLen);
+  const lo = mk(-spreadDelta), hi = mk(spreadDelta);
+  const d = Math.round(Units.toSpd(spreadDelta));
+  const good = (x) => x.hitType === 'landing' && x.impactAngle <= IMPACT_LIMIT;
+  const line = (x) => `${outcome(x)} · ${fmtL(x.xLand)}${x.hitType === 'landing' ? ` · вход ${x.impactAngle.toFixed(0)}°` : ''}`;
+  let txt;
+  if ([lo, sim, hi].every(good)) txt = `Фигура прощает ошибку скорости ±${d} ${Units.spd()}: приземление остаётся мягким.`;
+  else if (!good(sim)) txt = 'Сначала добейся мягкого приземления на текущей скорости — тогда покажу запас.';
+  else {
+    const parts = [];
+    if (!good(lo)) parts.push(`при −${d}: ${outcome(lo)}`);
+    if (!good(hi)) parts.push(`при +${d}: ${outcome(hi)}`);
+    txt = 'Чувствительная фигура — ' + parts.join('; ') + '.';
+  }
+  const chips = [2, 3, 5].map(n => `<button class="${Math.abs(Units.toSpd(spreadDelta) - n) < 0.5 ? 'active' : ''}" onclick="setSpread(${n})">±${n} ${Units.spd()}</button>`).join('');
+  box.innerHTML = `<div class="section-title">Разброс скорости ±</div>
+    <div class="tool-tabs" style="margin-bottom:8px">${chips}</div>
+    <div class="corridor-text">${txt}</div>
+    <div class="info-list">${infoRow('−' + d + ' ' + Units.spd(), line(lo))}${infoRow('Сейчас', line(sim))}${infoRow('+' + d + ' ' + Units.spd(), line(hi))}</div>`;
+}
+
+/* ===== История изменений (undo/redo) ===== */
+let lastCalc = null;
+const hist = { list: [], idx: -1, lock: false, timer: null };
+const HIST_NAMES = { height: 'H1', landHeight: 'H2', angle: 'Угол', gap: 'Разрыв', land: 'Приземл.', speed: 'Скор.', width: 'Шир.' };
+
+function scheduleHist() {
+  if (hist.lock) return;
+  clearTimeout(hist.timer);
+  hist.timer = setTimeout(commitHist, 600);
+}
+function commitHist() {
+  clearTimeout(hist.timer);
+  const p = getCurrentParams();
+  if (PARAM_IDS.some(k => isNaN(p[k]))) return;
+  const cur = hist.list[hist.idx];
+  if (cur && PARAM_IDS.every(k => Math.abs(cur[k] - p[k]) < 1e-6)) return;
+  hist.list = hist.list.slice(0, hist.idx + 1);
+  hist.list.push(p);
+  if (hist.list.length > 50) hist.list.shift();
+  hist.idx = hist.list.length - 1;
+  renderHist();
+}
+function restoreHist(i) {
+  if (i < 0 || i >= hist.list.length) return;
+  clearTimeout(hist.timer);
+  hist.lock = true;
+  setCurrentParams(hist.list[i]);
+  hist.lock = false;
+  hist.idx = i;
+  renderHist();
+  vibrate(8);
+}
+function undo() { commitHist(); restoreHist(hist.idx - 1); }
+function redo() { restoreHist(hist.idx + 1); }
+
+function histLabel(i) {
+  if (i === 0) return 'Старт';
+  const a = hist.list[i - 1], b = hist.list[i];
+  const f = (k, m) => k === 'angle' ? Math.round(m) + '°' : k === 'speed' ? Math.round(Units.toSpd(m)) : Units.toLen(m).toFixed(1);
+  const ch = PARAM_IDS.filter(k => Math.abs(a[k] - b[k]) > 1e-6);
+  if (!ch.length) return 'без изменений';
+  return ch.slice(0, 2).map(k => `${HIST_NAMES[k]} ${f(k, a[k])}→${f(k, b[k])}`).join(', ') + (ch.length > 2 ? '…' : '');
+}
+function renderHist() {
+  $('undoBtn').disabled = hist.idx <= 0;
+  $('redoBtn').disabled = hist.idx >= hist.list.length - 1;
+  const from = Math.max(0, hist.list.length - 6);
+  let html = '';
+  for (let i = from; i < hist.list.length; i++) {
+    html += `<button class="${i === hist.idx ? 'active' : ''}" onclick="restoreHist(${i})">${escapeHtml(histLabel(i))}</button>`;
+  }
+  $('hist-strip').innerHTML = html;
+}
+
+function resetZoomPan() {
+  view = { zoom: 1, panX: 0, panY: 0 };
+  updateZoomLabel();
+  rerenderScene();
+}
+
+/* ===== Мини-ИИ помощник (офлайн, по базе советов) ===== */
+function corridorInfo() {
+  const c = lastCalc;
+  if (!c) return '';
+  const sc = speedScan(c.angleDeg, c.h1, c.h2, c.gap, c.landLen);
+  const goods = [];
+  sc.forEach((x, i) => { if (x === 'good') goods.push(5 + i); });
+  return goods.length
+    ? `Безопасный коридор скоростей для этой фигуры: ${fmtS(goods[0])} – ${fmtS(goods[goods.length - 1])}.`
+    : 'При такой геометрии мягкого приземления нет — удлини приземление или поменяй угол.';
+}
+const NEED_CALC = 'Сначала введи корректные параметры фигуры на странице «Расчёт» — тогда отвечу по твоим цифрам.';
+
+const KB = [
+  { k: ['палк', 'камн', 'камен', 'доск', 'шин', 'покры', 'бетон', 'мусор', 'кирпич', 'подлож', 'засып', 'бревн', 'ветк'],
+    a: `Лучше не подкладывать палки, камни, доски, шины и мусор.\nПрочность фигуры снизится: органика гниёт и оставляет пустоты, твёрдые включения уплотняются неравномерно, и после дождя фигура проседает пятнами. Камень внутри тела ещё и опасен при падении или размыве.\nЕсли нужно набрать объём — используй однородный грунт слоями по 15–20 см с трамбовкой, а в основании — щебень или песок для дренажа.` },
+  { k: ['грунт', 'земл', 'глин', 'песок', 'песк', 'суглин', 'чернозем', 'перегн', 'почв', 'торф'],
+    a: `Лучший материал — глина с песком (суглинок): хорошо уплотняется и держит форму. Чернозём, торф и перегной не подходят: они рыхлые, впитывают воду и оседают.\nВ грунте не должно быть корней, травы и крупных камней. Проверка: сожми влажный ком — он должен держать форму, но не липнуть к рукам.` },
+  { k: ['трамб', 'слой', 'слои', 'уплотн', 'утрамб', 'набив', 'насып', 'отлеж', 'просох', 'сохн'],
+    a: `Насыпай слоями по 15–20 см, каждый слой слегка увлажняй и трамбуй (виброплитой или тяжёлой трамбовкой). Если засыпать сразу толстым слоем, снаружи он уплотнится, а внутри останется рыхлым и просядет.\nДай фигуре «отлежаться» несколько дней перед первыми прыжками.` },
+  { k: ['дожд', 'вода', 'воду', 'воды', 'дренаж', 'лужа', 'луж', 'мокр', 'промок', 'размы', 'ливн', 'сыр'],
+    a: `Вода — главный враг. В основании сделай дренаж (щебень или песок), а форме дай лёгкий уклон в стороны, чтобы вода не стояла.\nПосле дождя дай фигуре подсохнуть: на мокром приземлении колесо проскальзывает, а вылет может осыпаться. Перед прыжками осмотри кромку и приземление, заровняй размывы.` },
+  { k: ['укры', 'накры', 'плен', 'брезен', 'тент'],
+    a: `Укрывать полезно: плёнка или брезент защищают кромку и приземление от дождя и размыва. Закрепи края грузами или колышками, чтобы не сорвало ветром, и сделай небольшой скат — под плёнкой не должна скапливаться вода. Перед прыжками дай фигуре подсохнуть.` },
+  { k: ['скорост', 'долеч', 'долет', 'хватит', 'перелет', 'недолет', 'попад', 'лететь', 'прыгну'],
+    a: () => { const c = lastCalc; if (!c) return NEED_CALC;
+      const r = { bad: 'Сейчас недолёт. ', good: 'Сейчас приземление в цель. ', warn: 'Сейчас жёсткое приземление. ', over: 'Сейчас перелёт. ' }[c.status];
+      return `${r}Твоя скорость в расчёте: ${fmtS(c.v0kmh)}. ${corridorInfo()}\nКнопка «Подобрать скорость» выставит середину приземления, а блок «Разброс скорости ±» покажет, насколько фигура прощает ошибку.`; } },
+  { k: ['угол', 'угла', 'углом', 'вылет', 'наклон', 'крут', 'полог'],
+    a: () => { const c = lastCalc;
+      return `Для дёрта обычно берут 18–28°. Чем круче вылет, тем выше и короче полёт и тем жёстче вход в приземление; слишком пологий — прыжок плоский и требует больше скорости.\n${c ? `Сейчас у тебя ${c.angleDeg.toFixed(0)}°. ` : ''}Если известны скорость и разрыв — нажми «Обратная задача», и я подберу угол и длину приземления.`; } },
+  { k: ['приземл', 'жестк', 'входа', 'посадк', 'пятк', 'удар', 'мягк'],
+    a: () => { const c = lastCalc;
+      const base = 'Мягкость приземления определяет угол входа — разница между траекторией и склоном. Комфортно до ~30°. Чтобы смягчить: удлини приземление, сделай склон положе в зоне падения, подбери скорость так, чтобы падать в середину.';
+      if (!c) return base;
+      return c.sim.hitType === 'landing' ? `${base}\nСейчас угол входа ${c.imp.toFixed(0)}° (${c.imp > 30 ? 'жёстко' : 'в норме'}).` : `${base}\nСейчас вообще не попадаешь в приземление (${c.headline.toLowerCase()}) — сначала подбери скорость.`; } },
+  { k: ['разрыв', 'стол', 'гэп', 'расстоя'],
+    a: () => { const c = lastCalc;
+      return `Разрыв — расстояние от кромки вылета до начала приземления. Новичкам — короткий (3–4 м), увеличивай постепенно. Подбирай его под реальную скорость: именно скорость определяет, долетишь ли.${c ? `\nСейчас разрыв ${fmtL(c.gap)}. ${corridorInfo()}` : ''}`; } },
+  { k: ['высот', 'пояс', 'груд', 'h1', 'h2'],
+    a: `H1 — высота от земли до кромки вылета. Для первых фигур ориентир — пояс (около 1 м), для средних — грудь (около 1.5 м). Чем выше, тем дольше полёт и строже требования к приземлению.\nH2 выше H1 — прыжок «вверх» (короче и мягче), ниже — «вниз» (длиннее и круче вход).` },
+  { k: ['ширин'],
+    a: `Ширина по верху обычно 1.2–2 м. Новичкам и при боковом ветре лучше шире (от 1.5 м): больше допуск по траектории. Узкая фигура прощает меньше и требует аккуратного заезда.` },
+  { k: ['объем', 'тачк', 'смет', 'кубо', 'сколько', 'грунт', 'земл'], need: ['объем', 'тачк', 'смет', 'кубо', 'грунт', 'земл', 'материал'],
+    a: () => { const c = lastCalc; if (!c) return NEED_CALC;
+      const v = Units.imperial ? (c.volume * Math.pow(Units.FT, 3)).toFixed(1) + ' фт³' : c.volume.toFixed(2) + ' м³';
+      return `По расчёту нужно около ${v} грунта — примерно ${c.wheelbarrows} тачек (по 0.08 м³). Добавь 10–20% запаса на усадку и трамбовку.`; } },
+  { k: ['радиус', 'вилк', 'прожим', 'прожм', 'компрес', 'подвеск'],
+    a: () => { const c = lastCalc;
+      return `Радиус вылета — плавность изгиба разгона. Если радиус маленький (меньше ~2.8 м), вилку сильно прожмёт. Делай плавную вогнутую кривую, а не резкий излом.${c ? `\nСейчас радиус около ${fmtL(c.rad)}.` : ''}`; } },
+  { k: ['ветер', 'ветра', 'ветр', 'встречн', 'попутн'],
+    a: `Калькулятор ветер не учитывает. Встречный ветер укорачивает прыжок, попутный — удлиняет. При заметном ветре не правь цифры «на глаз»: меняй скорость понемногу, начинай с пробных заездов и проверяй приземление.` },
+  { k: ['нович', 'перв', 'начина', 'безопас', 'шлем', 'защит', 'страх', 'трав', 'падени', 'экипир'],
+    a: `Начинай с маленькой фигуры. Шлем и защита обязательны (перчатки, наколенники, очки). Заранее осмотри разгон и приземление. Увеличивай разрыв и высоту маленькими шагами, не прыгай один и в усталости.\nКалькулятор — ориентир, а не гарантия: проверяй рулеткой и пробным накатом.` },
+  { k: ['разгон', 'подход', 'накач', 'раскат', 'разбег'],
+    a: `Разгонка должна быть длиннее, чем кажется: ровная, без ям, чтобы стабильно выходить на нужную скорость. Измерь скорость GPS-спидометром на подходе (вкладка «Инструменты») и вставь её в калькулятор.` },
+  { k: ['измер', 'замер', 'рулет', 'угломер', 'гпс', 'gps', 'шагомер', 'спидометр'],
+    a: `Во вкладке «Инструменты»: угломер берёт угол с датчика телефона, шагомер переводит шаги в метры, GPS показывает скорость. Кнопки «Вставить» подставляют значения прямо в расчёт. Высоту и разрыв надёжнее мерить рулеткой.` },
+  { k: ['колея', 'колеи', 'вмятин', 'ремонт', 'обслуж', 'подсып', 'осмотр', 'проверк', 'просел', 'осад'],
+    a: `После дождя и серии прыжков осматривай фигуру: заровняй колею и вмятины, подсыпь просевшие места слоями с трамбовкой, проверь кромку вылета (она осыпается первой) и начало приземления.` },
+  { k: ['зим', 'мороз', 'снег', 'лед', 'оттепел', 'замерз', 'весн', 'жара', 'сух'],
+    a: `На промёрзшем или только что оттаявшем грунте прыгать не стоит: он непредсказуемо проседает и скользит. Весной дай фигуре просохнуть и осмотри на трещины и осадку. В сильную жару сухую фигуру слегка увлажняй, чтобы она не крошилась.` },
+  { k: ['коридор', 'шкал', 'разброс'],
+    a: `Под вердиктом — цветная шкала скоростей: красная — недолёт, зелёная — мягкое приземление, жёлтая — жёстко, фиолетовая — перелёт. Чёрная отметка — твоя скорость. Блок «Разброс скорости ±» показывает, что будет при ошибке на 2–5 км/ч.` },
+  { k: ['сравн', 'вариант', 'истори', 'отмен', 'откат', 'вернут', 'сохран', 'экспорт', 'импорт', 'ссылк', 'поделит', 'резерв', 'заметк', 'фото'],
+    a: `«Зафиксировать как А» оставляет вариант пунктиром для сравнения. Кнопки ↶ ↷ и лента над графиком — история правок. «Поделиться ссылкой» делает ссылку с твоими параметрами, а в «Сохранённых» можно добавить место, заметку и фото и сделать резервную копию в JSON.` },
+  { k: ['единиц', 'фут', 'миль', 'mph', 'тема', 'темн', 'солнц', 'контраст', 'обучен', 'установ'],
+    a: `В сайдбаре: переключатель темы (есть режим «Солнце» — максимальный контраст и крупный шрифт), единицы (метры/км/ч или футы/mph), «Показать обучение» и, если браузер позволяет, «Установить приложение».` },
+  { k: ['привет', 'здравств', 'добрый', 'помощ', 'помог', 'умеешь', 'кто'],
+    a: `Привет! Я мини-помощник JumpCalc. Отвечаю на вопросы по стройке и расчёту: грунт, дренаж, угол, скорость, приземление, объём грунта, безопасность. Попробуй спросить, например: «надо ли подложить под фигуру палки и камни?»` },
+  { k: ['спасиб', 'благодар'], a: `Пожалуйста! Спрашивай ещё.` }
+];
+const QUICK = ['Можно подложить палки и камни?', 'Какой угол вылета?', 'Хватит ли мне скорости?', 'Сколько нужно грунта?', 'Что делать после дождя?'];
+const FALLBACK = 'Не нашёл точного ответа в своей базе. Я знаю про: грунт и трамбовку, дренаж и дождь, угол, скорость, приземление, разрыв, ширину, объём грунта, безопасность и возможности приложения. Попробуй переформулировать вопрос.';
+
+function normQ(q) { return q.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9\s]/g, ' ').split(/\s+/).filter(Boolean); }
+function answerFor(q) {
+  const tk = normQ(q);
+  let best = null, bs = 0;
+  KB.forEach(e => {
+    if (e.need && !e.need.some(n => tk.some(t => t.startsWith(n)))) return;
+    let sc = 0;
+    e.k.forEach(st => { if (tk.some(t => t.startsWith(st))) sc += st.length >= 4 ? 2 : 1; });
+    if (sc > bs) { bs = sc; best = e; }
+  });
+  if (!best || bs < 2) return FALLBACK;
+  return typeof best.a === 'function' ? best.a() : best.a;
+}
+
+const chat = { busy: false };
+function addMsg(role, text) {
+  const log = $('chatLog');
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  String(text).split('\n').forEach(par => { const pe = document.createElement('p'); pe.textContent = par; d.appendChild(pe); });
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+function askAssistant(q) {
+  q = (q || '').trim();
+  if (!q || chat.busy) return;
+  addMsg('user', q);
+  chat.busy = true;
+  const typing = addMsg('bot typing', '…');
+  const delay = reduceMotion() ? 0 : 350 + Math.min(700, q.length * 12);
+  setTimeout(() => { typing.remove(); addMsg('bot', answerFor(q)); chat.busy = false; }, delay);
+}
+function sendChat() { const i = $('chatInput'); const v = i.value; i.value = ''; askAssistant(v); }
+function openAssistant() {
+  const a = $('assistant');
+  a.classList.add('open'); a.setAttribute('aria-hidden', 'false');
+  if (!$('chatLog').children.length) addMsg('bot', 'Привет! Я мини-помощник JumpCalc: отвечаю по стройке и расчёту. Работаю офлайн по встроенной базе советов — это ориентиры, на месте проверяй рулеткой и пробным накатом.');
+  closeSidebar();
+  setTimeout(() => $('chatInput').focus(), 250);
+}
+function closeAssistant() { const a = $('assistant'); a.classList.remove('open'); a.setAttribute('aria-hidden', 'true'); }
+function toggleAssistant() { if ($('assistant').classList.contains('open')) closeAssistant(); else openAssistant(); }
+function initChat() {
+  $('chatChips').innerHTML = QUICK.map(q => `<button onclick="askAssistant(this.textContent)">${escapeHtml(q)}</button>`).join('');
+  $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('onb')) closeOnboarding();
+    else if ($('assistant').classList.contains('open')) closeAssistant();
+  });
+}
+
+/* ===== Онбординг ===== */
+const ONB_KEY = 'jumpcalc_onboarded_v1';
+const ONB_STEPS = [
+  { t: 'Добро пожаловать в JumpCalc', d: 'Выбери пресет или введи размеры фигуры: высоту, угол, разрыв, приземление и скорость. Результат считается сразу.' },
+  { t: 'Коридор скоростей', d: 'Под вердиктом — цветная шкала: при каких скоростях приземление мягкое. Ниже — «Разброс ±»: насколько фигура прощает ошибку скорости.' },
+  { t: 'Работа с графиком', d: 'Тап по траектории показывает значения в точке. Двойной тап сбрасывает масштаб, щипок — зум, в увеличении график двигается одним пальцем. «Тянуть точки» меняет фигуру прямо на графике.' },
+  { t: 'Помощник и заметки', d: 'Кнопка ✦ внизу справа — мини-помощник со советами по стройке. Фигуры сохраняются с местом, заметкой и фото, а историю правок листают стрелки ↶ ↷.' }
+];
+let onbStep = 0;
+function showOnboarding(force) {
+  try { if (!force && localStorage.getItem(ONB_KEY)) return; } catch (err) {}
+  if ($('onb')) return;
+  onbStep = 0;
+  const o = document.createElement('div');
+  o.className = 'onb'; o.id = 'onb';
+  o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'onbTitle');
+  document.body.appendChild(o);
+  closeSidebar();
+  renderOnb();
+}
+function renderOnb() {
+  const o = $('onb'); if (!o) return;
+  const st = ONB_STEPS[onbStep], last = onbStep === ONB_STEPS.length - 1;
+  o.innerHTML = `<div class="onb-card"><h3 id="onbTitle">${st.t}</h3><p>${st.d}</p>
+    <div class="onb-dots">${ONB_STEPS.map((x, i) => `<i class="${i === onbStep ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="onb-actions"><button onclick="closeOnboarding()">Пропустить</button><button class="primary" onclick="nextOnboarding()">${last ? 'Готово' : 'Далее'}</button></div></div>`;
+  const pb = o.querySelector('.primary'); if (pb) pb.focus();
+}
+function nextOnboarding() { if (onbStep >= ONB_STEPS.length - 1) closeOnboarding(); else { onbStep++; renderOnb(); } }
+function closeOnboarding() {
+  const o = $('onb'); if (o) o.remove();
+  try { localStorage.setItem(ONB_KEY, '1'); } catch (err) {}
+}
+
+/* ===== PWA ===== */
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; const b = $('installBtn'); if (b) b.hidden = false; });
+window.addEventListener('appinstalled', () => { const b = $('installBtn'); if (b) b.hidden = true; });
+function installApp() {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.finally(() => { deferredInstall = null; $('installBtn').hidden = true; });
+}
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+
+/* ---------- INIT ---------- */
+window.addEventListener('load', () => {
+  let savedTheme = 'system';
+  try { savedTheme = localStorage.getItem(THEME_KEY) || 'system'; } catch (err) {}
+
+  // единицы: значения полей по умолчанию заданы в метрике — переводим при необходимости
+  let savedUnits = 'metric';
+  try { savedUnits = localStorage.getItem(UNITS_KEY) || 'metric'; } catch (err) {}
+  if (savedUnits === 'imperial') {
+    const m = getCurrentParams();
+    Units.imperial = true;
+    PARAM_IDS.forEach(k => setM(k, m[k]));
+  }
+
+  applyTheme(savedTheme, false);
+
+  const fromHash = loadFromHash();
+  if (fromHash) clearActivePresets(); else $('preset-medium').classList.add('active');
+
+  updateUnitLabels();
+  updateZoomLabel();
+  calcSteps();
+  renderSavedList();
+
+  $('angle').addEventListener('change', () => {
+    const v = parseFloat($('angle').value);
+    if (!isNaN(v)) { $('angle').value = Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, v)); calc(); }
+  });
+
+  calc();
+  commitHist();
+  initChat();
+  if (location.hash === '#tests') runTests();
+  else setTimeout(() => showOnboarding(false), 700);
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemChange = () => {
+      let current = 'system';
+      try { current = localStorage.getItem(THEME_KEY) || 'system'; } catch (err) {}
+      if (current === 'system') applyTheme('system', true);
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onSystemChange);
+    else if (mq.addListener) mq.addListener(onSystemChange);
+  }
+});
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(calc, 80);
+});
+window.addEventListener('orientationchange', () => setTimeout(calc, 150));
+</script>
+</body>
+</html>
